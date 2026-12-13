@@ -58,7 +58,7 @@ docs/              framing, design, pre-registration, limitations, ADRs, agent l
 2. For pure logic (transforms, stats, probes, decide): write the failing tests first, show them failing, then implement.
 3. Run `uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q` and paste the summary lines.
 4. Report: what changed, what you did not do, anything you are unsure about. Say "done" only when step 3 is green and the work order's acceptance check is met.
-5. The human reads the diff and commits. Commit messages: imperative subject under 72 characters, a body that says why, and a `Co-Authored-By:` trailer for agent-written work. One logical change per commit.
+5. The human reads the diff and approves each commit and push; the agent then makes it (the `ask` rules in `.claude/settings.json` prompt for each one). Commit messages: imperative subject under 72 characters, a body that says why, and a `Co-Authored-By:` trailer for agent-written work. One logical change per commit.
 
 ## Style
 
