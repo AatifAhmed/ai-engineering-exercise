@@ -1,0 +1,69 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv sync *)",
+      "Bash(uv lock *)",
+      "Bash(uv add *)",
+      "Bash(uv run pytest *)",
+      "Bash(uv run ruff *)",
+      "Bash(uv run mypy *)",
+      "Bash(uv run judge-audit validate *)",
+      "Bash(uv run judge-audit report *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git add *)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git tag *)",
+      "Bash(uv run --env-file *)",
+      "Bash(gh *)"
+    ],
+    "deny": [
+      "Read(~/.config/**)",
+      "Read(~/Documents/judge-audit-private/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./config/thresholds.yaml)",
+      "Edit(./tests/fixtures/stats_oracle.json)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git tag -d *)",
+      "Bash(git reset --hard *)",
+      "Bash(git commit --no-verify *)",
+      "Bash(git commit -n *)",
+      "Bash(git rebase *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard_bash.sh",
+            "timeout": 600,
+            "statusMessage": "Checking command against project guardrails"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/format_on_edit.sh",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Git pre-commit hook: runs for every commit, by any agent or by hand.
+# Enabled per clone with: git config core.hooksPath .githooks
+# Blocks: env files, key-shaped strings, and any term in a private denylist kept OUTSIDE the repo
+# (~/.config/judge-audit-denylist.txt, one term per line), so confidential names never enter git
+# and are never written into the repo themselves.
+set -uo pipefail
+
+fail() { echo "pre-commit: $1" >&2; exit 1; }
+
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -z "$staged" ] && exit 0
+
+# 1. No env or key files.
+if printf '%s\n' "$staged" | grep -Eq '(^|/)\.env($|\.)|\.pem$|\.key$|judge-audit\.env'; then
+  fail "refusing to commit an env or key file."
+fi
+
+added="$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+[^+]' || true)"
+
+# 2. Key-shaped strings: Google API keys, Anthropic/OpenAI keys, private keys, assigned secrets.
+if printf '%s' "$added" | grep -Eq 'AIza[0-9A-Za-z_-]{35}|sk-ant-[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{32,}|BEGIN [A-Z ]*PRIVATE KEY|(GEMINI|GOOGLE)_API_KEY[[:space:]]*=[[:space:]]*[A-Za-z0-9_-]{20,}'; then
+  fail "a staged change looks like it contains an API key or private key."
+fi
+
+# 3. Private denylist (company name, people's names, brief phrases). Case-insensitive.
+deny="$HOME/.config/judge-audit-denylist.txt"
+if [ -f "$deny" ]; then
+  while IFS= read -r term || [ -n "$term" ]; do
+    term="${term%%#*}"; term="$(printf '%s' "$term" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
+    [ -z "$term" ] && continue
+    if printf '%s' "$added" | grep -Fqi -- "$term"; then
+      fail "a staged change contains a denylisted confidential term (see your private denylist)."
+    fi
+  done < "$deny"
+fi
+exit 0

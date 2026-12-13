@@ -1,0 +1,22 @@
+# Secrets (the real key lives outside the repo; these are guards)
+.env
+.env.*
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Local agent settings (personal overrides; the shared .claude/settings.json is committed)
+.claude/settings.local.json
+
+# OS
+.DS_Store
