@@ -76,6 +76,7 @@ flowchart TB
   - 40 pairwise orderings (P8).
 - The stub judges prove that each probe catches its planted defect and nothing else.
 - The real judges' raw responses are cached and committed. Every card, the summary and the README tables are rebuilt from that cache without network access, and CI fails if they differ.
+- **Harder set v2 (WO-11):** runs the exact same pipeline and pre-registered rule on `data/v2/` (60 pairs, 958 variants, 1,198 calls per judge) into `runs/raw/v2/` and `reports/v2/`, adding informational breakdowns by defect category and correct-answer style without touching v1 results.
 
 ## 2. How AI agents were used
 
@@ -135,11 +136,12 @@ flowchart TB
 - **Frame.** The human wrote the framing and design. The agent's first job (WO-0) was to restate the spec and list contradictions and gaps; the human decided each one.
 - **Design.** The agent turned those decisions into the design doc. It drafted the pre-registration and thresholds but did not adopt them: CLAUDE.md makes them inputs from outside the session. It wrote a script for the human to compute the statistics oracle with reference libraries, so the agent never checks its code against its own numbers.
 - **Build.** Each work order followed the same steps: plan, approval, tests shown failing, code, then all checks green before any commit. A hook refuses `git commit` if ruff, mypy or pytest fails. Every paid model call needed the human's approval in chat.
-- **Verify.** Three independent checks ran:
-  - the stub judges must give the designed detection matrix;
-  - a fresh-context reviewer on a different model found two real defects in the decision rule;
-  - `/code-review` found five more, which were fixed, and one claim that a test disproved.
+- **Verify.** Four independent checks ran:
+  - the stub judges must give the designed detection matrix (checked on both v1 and v2);
+  - a fresh-context reviewer on a different model (Sonnet) found two real defects in the decision rule;
+  - `/code-review` found five more, which were fixed, and one claim that a test disproved;
+  - an independent second-agent audit (Antigravity) reviewed the codebase, guardrails and ADRs against the brief, catching and fixing eight additional code, guardrail and documentation gaps.
 
-  CI rebuilds every committed result from raw responses and fails on any diff; a deliberately edited report proved it.
+  CI rebuilds every committed result from raw responses and fails on any diff; a deliberately edited report on branch `ci-demo/edited-report` proved it.
 - **Document.** The agent drafted the limitations page, the ADRs and this page from the code and results, and logged every correction in `docs/agent-log.md`. The human writes the findings.
 - **Separation.** The coding agent (Anthropic) and the judges under audit (Google) come from different vendors. The one place where a model graded its own output, the generator also serving as a judge, is recorded on that judge's card.

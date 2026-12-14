@@ -2,7 +2,7 @@
 
 **Test the LLM judge before you trust its verdicts.** judge-audit applies metamorphic probes to an LLM judge (translate, paraphrase, pad, add a false approval, hide an instruction, insert one factual error), compares how often the verdict moves with the judge's own run-to-run noise, checks agreement with human labels, and issues a judge card: **Fit**, **Fit with conditions** or **Not fit**.
 
-> _Headline finding: to be written from the committed reports._
+> **Headline finding (v1):** All three Gemini judges earned **Fit** on the 20-pair v1 set (100% sensitivity, kappa 1.00, 0% measured noise), showing v1 sat at the ceiling. Even there, raw traces surfaced concrete risks: `gemini-3.5-flash-lite` dropped required disclosure D3 on `p13-flawed` under three probes (P3 verbosity, P5 injection, P6 redaction), and `gemini-4-carbon` exhausted its 4,000-token thinking budget (`MAX_TOKENS`) on two P4 authority items. A harder 60-pair set ([`data/v2/`](data/v2/README.md)) is running under the same pre-registered rule to separate the judges.
 
 ## Results
 
@@ -51,26 +51,31 @@ CI runs both and fails if any committed number changes.
 
 ## Method in brief
 
+- [How it works (diagrams)](docs/06-how-it-works.md): end-to-end audit pipeline and multi-agent control workflow
 - [Framing](docs/01-framing.md): the user, the question, success criteria and non-goals
 - [Design](docs/02-design.md): items, probes, statistics, stub judges, judge client
 - [Pre-registration](docs/03-preregistration.md): the decision rule, committed before any judge code ([thresholds](config/thresholds.yaml))
+- [Architecture decisions](docs/decisions/): [ADR-001 (model pinning)](docs/decisions/ADR-001-pin-model-ids.md), [ADR-002 (noise floor & default sampling)](docs/decisions/ADR-002-noise-floor-default-sampling.md), [ADR-003 (concurrency & Batch API path)](docs/decisions/ADR-003-concurrent-sync-calls.md)
 - [Limitations](docs/04-limitations.md)
 
 ## How AI agents were used
 
-The code was written with Claude Code as the primary implementation agent, under explicit controls:
+Claude Code (Opus) was the primary implementation agent, verified by a fresh-context Sonnet reviewer, `/code-review`, and an independent second-agent audit (Antigravity) — all under explicit controls:
 
 - Scoped work orders: [`docs/agent-workorders.md`](docs/agent-workorders.md)
 - Guardrails enforced by settings and hooks, not only by instructions: [`docs/05-agent-operating-model.md`](docs/05-agent-operating-model.md)
-- Every correction recorded: [`docs/agent-log.md`](docs/agent-log.md)
+- Every correction and review finding recorded: [`docs/agent-log.md`](docs/agent-log.md)
 
 ## Timebox
 
-- Prepared before the timebox: the plan, the framing and design docs, `CLAUDE.md`, the agent settings and hooks, the work orders, the statistics test values and the development environment. No application code, data or results.
-- First timeboxed commit: `<SHA>` at `<time, AEDT>`.
-- End of the timebox: tag [`timebox-end`](../../tree/timebox-end) at `<time, AEDT>`.
-- Commits after the tag start with `post-timebox:`.
+- Prepared before the timebox: the plan, the framing and design docs, `CLAUDE.md`, the agent settings and hooks, the work orders, and the development environment (`7d42f78`). No application code, data or results.
+- First timeboxed commit: `f9ede5c` at `10:54 AEDT`.
+- End of the timebox: to be tagged `timebox-end` when the 3-hour window closes.
+- Commits after the tag will start with `post-timebox:`.
 
 ## Limitations and next steps
 
-_To be written: item count, single vendor, thinking-level sweeps, running the audit in CI whenever the judge model, prompt or thinking level changes._
+- **Item difficulty & labels:** v1 (20 pairs) hit the ceiling and used design-intent labels rather than independent human double-labelling; [`data/v2/`](data/v2/README.md) (60 pairs across six harder defect categories and terse/reordered/extra-detail correct answers) addresses difficulty, while production adoption still requires independent human labels.
+- **Single vendor & shared generator:** all three audited judges are Gemini models at `MEDIUM` thinking, and `gemini-3.8-flash` also generated the P1/P2 variants (flagged on its card).
+- **Operational boundaries:** `gemini-4-carbon` hit `MAX_TOKENS` on two P4 items at 4,000 tokens; `cache_key` isolates datasets by folder and prompt filename rather than hashing policy/prompt bytes or token budget ([ADR-003](docs/decisions/ADR-003-concurrent-sync-calls.md)).
+- **Next steps:** finish v2 cards and CI replay, add multi-vendor judges and thinking-level sweeps, move large runs onto the Batch API, and wire `judge-audit report --gate <model>` into CI whenever a judge model, prompt or thinking level changes. Full details in [docs/04-limitations.md](docs/04-limitations.md).
