@@ -243,3 +243,25 @@ def test_cli_variants_refuses_without_a_generator_model(
     )
     assert cli.main(["variants", "--config", str(config), "--out", str(tmp_path)]) == 1
     assert "not set" in capsys.readouterr().err
+
+
+def test_generator_api_error_becomes_rejected_rows(items: list[ItemPair]) -> None:
+    from google.genai import errors
+
+    from judge_audit.variants import GeminiGenerator
+
+    class Models:
+        def generate_content(self, **_: object) -> object:
+            raise errors.APIError(503, {"error": {"message": "down"}})
+
+    class Client:
+        models = Models()
+
+    out = generate_all(items, GeminiGenerator(Client(), CONFIG), CONFIG)
+    assert {r.reason for r in out.p1_vi + out.p2_paraphrase} == {"api_error:503"}
+    assert out.back_translation == []
+
+
+def test_generator_missing_model_version_stops_the_run(items: list[ItemPair]) -> None:
+    with pytest.raises(ModelVersionMismatch):
+        generate_all(items, StubGenerator(model_version=None), CONFIG)

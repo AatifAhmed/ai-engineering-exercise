@@ -195,3 +195,16 @@ def test_model_version_mismatch_fails_the_run() -> None:
     judge, _ = _judge(FakeResponse(VERDICT, model_version="gemini-other"))
     with pytest.raises(ModelVersionMismatch):
         judge.judge(POINTWISE, 1)
+
+
+def test_transport_error_is_a_non_verdict_not_a_crash() -> None:
+    judge, models = _judge(TimeoutError("timed out"))
+    r = judge.judge(POINTWISE, 1)
+    assert r.non_verdict_reason == "api_error:transport"
+    assert len(models.calls) == 1
+
+
+def test_missing_model_version_fails_the_run() -> None:
+    judge, _ = _judge(FakeResponse(VERDICT, model_version=None))
+    with pytest.raises(ModelVersionMismatch):
+        judge.judge(POINTWISE, 1)

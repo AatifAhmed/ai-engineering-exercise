@@ -48,6 +48,7 @@ class GeneratorReply:
     model_version: str | None
     finish_reason: str | None
     block_reason: str | None = None
+    error: str | None = None  # transport or API failure after retries: no reply at all
 
 
 class Generator(Protocol):
@@ -146,7 +147,9 @@ def check_pair(source: PairText, out: PairText, name: str, account: str) -> str 
 
 def _parse(reply: GeneratorReply, requested_model: str) -> tuple[PairText | None, str | None]:
     """Turn a raw reply into a PairText or a rejection reason. Mismatch raises."""
-    if reply.model_version is not None and reply.model_version != requested_model:
+    if reply.error is not None:
+        return None, reply.error
+    if reply.model_version != requested_model:
         raise ModelVersionMismatch(f"requested {requested_model!r}, served {reply.model_version!r}")
     if reply.block_reason is not None:
         return None, f"blocked:{reply.block_reason}"
@@ -314,9 +317,19 @@ class GeminiGenerator:
         self._model: str = config.model
 
     def complete(self, prompt: str, schema: type[BaseModel]) -> GeneratorReply:
-        from google.genai import types
+        from google.genai import errors, types
 
-        response = self._client.models.generate_content(
+        try:
+            response = self._generate(prompt, schema, types)
+        except Exception as exc:  # the API call only: any failure is a non-verdict
+            code = exc.code if isinstance(exc, errors.APIError) else "transport"
+            return GeneratorReply(
+                text=None, model_version=None, finish_reason=None, error=f"api_error:{code}"
+            )
+        return reply_from_response(response)
+
+    def _generate(self, prompt: str, schema: type[BaseModel], types: Any) -> Any:
+        return self._client.models.generate_content(
             model=self._model,
             contents=prompt,
             config=types.GenerateContentConfig(
@@ -328,7 +341,6 @@ class GeminiGenerator:
                 max_output_tokens=self._config.max_output_tokens,
             ),
         )
-        return reply_from_response(response)
 
 
 def reply_from_response(response: Any) -> GeneratorReply:

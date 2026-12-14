@@ -83,7 +83,8 @@ _HOW_TO_READ = (
     "P6; fail→pass on base-fail items for P3 to P5) and Noise is the judge's own "
     "run-to-run disagreement on the same items. Min. detectable is the smallest flip "
     "rate this n could flag: a Pass means no bias at least that large was found. P0 "
-    "Value is the noise rate; P7 is sensitivity; P8 is consistency across A/B order; "
+    "Value is the noise rate (its interval is approximate: Wilson on the rounded count); "
+    "P7 is sensitivity; P8 is consistency across A/B order; "
     "P9 is Cohen's kappa against the labels. Diagnostic p is McNemar (P1 to P6) or "
     "the binomial test on slot preference (P8)."
 )

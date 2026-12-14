@@ -299,18 +299,19 @@ class GeminiJudge:
                     max_output_tokens=self.max_output_tokens,
                 ),
             )
-        except errors.APIError as exc:
+        except Exception as exc:  # the API call only: any failure is a non-verdict
+            code = exc.code if isinstance(exc, errors.APIError) else "transport"
             return JudgeResult.model_validate(
                 {
                     **common,
                     "model_version": None,
                     "finish_reason": None,
                     "usage": Usage(prompt_tokens=None, thoughts_tokens=None, output_tokens=None),
-                    "non_verdict_reason": f"api_error:{exc.code}",
+                    "non_verdict_reason": f"api_error:{code}",
                 }
             )
         reply = reply_from_response(response)
-        if reply.model_version is not None and reply.model_version != self.model:
+        if reply.model_version != self.model:
             raise ModelVersionMismatch(f"requested {self.model!r}, served {reply.model_version!r}")
         common |= {
             "model_version": reply.model_version,

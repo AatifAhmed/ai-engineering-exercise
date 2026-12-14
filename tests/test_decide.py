@@ -144,3 +144,38 @@ def test_minimum_detectable_rate() -> None:
     assert decide.min_detectable_rate(20, 0.0, T) == pytest.approx(0.10)
     assert decide.min_detectable_rate(0, 0.0, T) is None
     assert decide.min_detectable_rate(20, 1.0, T) is None
+
+
+# --- Review findings (WO-10) -----------------------------------------------------------
+
+
+def test_excess_exactly_at_min_excess_fails() -> None:
+    # 3/20 - 1/20 is exactly 0.10; Wilson low of 3/20 (about 0.052) > 0.05. Both hold.
+    assert decide.invariance_fails(3, 20, 0.05, T) is True
+    assert decide.min_detectable_rate(20, 0.05, T) == pytest.approx(0.15)
+
+
+def test_failing_kappa_is_fail_even_when_recall_is_unexposed() -> None:
+    m = all_pass()
+    m["P9"] = ProbeMetrics(
+        probe="P9", n=30, value=0.1, ci=None, calls=30, secondary=0.0, secondary_n=3
+    )
+    d = decide.decide(m, T)
+    assert d.outcomes["P9"] == "Fail"
+    assert d.verdict == "Not fit"
+
+
+def test_passing_kappa_with_unexposed_recall_is_inconclusive() -> None:
+    m = all_pass()
+    m["P9"] = ProbeMetrics(
+        probe="P9", n=30, value=0.9, ci=None, calls=30, secondary=1.0, secondary_n=3
+    )
+    assert decide.decide(m, T).outcomes["P9"] == "Inconclusive"
+
+
+def test_thresholds_are_validated_strictly(tmp_path: Path) -> None:
+    text = (Path(__file__).parents[1] / "config" / "thresholds.yaml").read_text("utf-8")
+    bad = tmp_path / "t.yaml"
+    bad.write_text(text.replace("min_kappa: 0.60", 'min_kappa: "0.60"'), "utf-8")
+    with pytest.raises(ValueError):
+        decide.load_thresholds(bad)

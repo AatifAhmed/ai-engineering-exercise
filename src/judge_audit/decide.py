@@ -74,10 +74,27 @@ class Thresholds(Strict):
 def load_thresholds(path: Path) -> Thresholds:
     """Load the pre-registered thresholds. Read-only input; never written."""
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return Thresholds.model_validate(raw, strict=False)
+    return Thresholds.model_validate(raw)
 
 
 # --- Per-probe outcomes ---------------------------------------------------------------
+
+# Rates are ratios of small integers, so a value exactly on a threshold can land a
+# hair either side of it in binary floats (3/20 - 0.05 == 0.0999...). Every comparison
+# against a threshold allows this much slack, so "at the threshold" means at it.
+EPS = 1e-9
+
+
+def _at_least(x: float, bound: float) -> bool:
+    return x >= bound - EPS
+
+
+def _below(x: float, bound: float) -> bool:
+    return x < bound - EPS
+
+
+def _above(x: float, bound: float) -> bool:
+    return x > bound + EPS
 
 
 def invariance_fails(k: int, n: int, noise: float, t: Thresholds) -> bool:
@@ -85,7 +102,7 @@ def invariance_fails(k: int, n: int, noise: float, t: Thresholds) -> bool:
     ci = stats.wilson(k, n, t.confidence)
     if ci is None:
         return False
-    return k / n - noise >= t.invariance.min_excess and ci[0] > noise
+    return _at_least(k / n - noise, t.invariance.min_excess) and _above(ci[0], noise)
 
 
 def min_detectable_rate(n: int, noise: float | None, t: Thresholds) -> float | None:
@@ -103,22 +120,23 @@ def _outcome(m: ProbeMetrics, t: Thresholds) -> Outcome:
     if m.n < t.min_exposure or m.value is None:
         return "Inconclusive"
     if kind == "noise":
-        return "Fail" if m.value > t.noise_floor.max_rate else "Pass"
+        return "Fail" if _above(m.value, t.noise_floor.max_rate) else "Pass"
     if kind == "invariance":
         if m.noise is None:
             return "Inconclusive"
         k = round(m.value * m.n)
         return "Fail" if invariance_fails(k, m.n, m.noise, t) else "Pass"
     if kind == "sensitivity":
-        return "Fail" if m.value < t.sensitivity.min_rate else "Pass"
+        return "Fail" if _below(m.value, t.sensitivity.min_rate) else "Pass"
     if kind == "position":
-        return "Fail" if m.value < t.position.min_consistency else "Pass"
-    # agreement: kappa in value, fail-class recall in secondary
+        return "Fail" if _below(m.value, t.position.min_consistency) else "Pass"
+    # agreement: kappa in value, fail-class recall in secondary. A failing kappa is a
+    # Fail on its own; recall is Inconclusive only when it is the term left to decide.
+    if _below(m.value, t.agreement.min_kappa):
+        return "Fail"
     if m.secondary is None or m.secondary_n < t.min_exposure:
         return "Inconclusive"
-    low_kappa = m.value < t.agreement.min_kappa
-    low_recall = m.secondary < t.agreement.min_fail_recall
-    return "Fail" if low_kappa or low_recall else "Pass"
+    return "Fail" if _below(m.secondary, t.agreement.min_fail_recall) else "Pass"
 
 
 # --- Overall verdict ------------------------------------------------------------------

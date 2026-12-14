@@ -196,3 +196,13 @@ def test_cli_replay_with_missing_cache_writes_nothing(
     assert cli.main(args) == 1
     assert "nothing written" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_mismatch_cancels_queued_calls_instead_of_paying_for_them(
+    variants: list[Variant],
+) -> None:
+    first = sorted(v.variant_id for v in variants)[0]
+    judge = CountingJudge(mismatch_on=first)
+    with pytest.raises(ModelVersionMismatch):
+        cache.run_cached(judge, variants, 3, {}, "live", concurrency=1)
+    assert judge.calls < 5  # not all 32
