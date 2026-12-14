@@ -1,7 +1,4 @@
-# DRAFT written by the coding agent for the human to review, edit and adopt.
-# To adopt: move to config/thresholds.yaml, delete these first three lines, commit
-# by hand before any judge code exists. After that it is read-only (CLAUDE.md rule 3).
-# Every key is defined in docs/03-preregistration.md.
+
 
 version: 1
 

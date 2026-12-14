@@ -1,5 +1,3 @@
-> **DRAFT** written by the coding agent from `docs/02-design.md`, for the human to review, edit and adopt. To adopt: move to `docs/03-preregistration.md`, delete this block, and commit by hand together with `config/thresholds.yaml`, before any judge code exists. Points marked **Choice** are calls the agent made where the design was silent; change any of them now, not after results exist.
-
 # 03: Pre-registration
 
 This document fixes the decision rule before any judge has been run. The numbers live in `config/thresholds.yaml`; this document defines what each one means and how it is applied. Neither file changes after the first judge result exists. If a rule turns out to be wrong, the change is made in a new, dated version with the reason, and the cards say which version they used.
