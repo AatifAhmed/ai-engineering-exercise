@@ -36,7 +36,46 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--config", type=Path, default=Path("config/audit.yaml"))
     v.add_argument("--items", type=Path, default=Path("data/items.jsonl"))
     v.add_argument("--out", type=Path, default=Path("data/variants"))
+    val = parsers["validate"]
+    val.add_argument("--data", type=Path, default=Path("data"))
+    val.add_argument("--config", type=Path, default=Path("config/audit.yaml"))
+    val.add_argument("--thresholds", type=Path, default=Path("config/thresholds.yaml"))
+    val.add_argument("--readme", type=Path, default=Path("README.md"))
+    val.add_argument("--no-readme", action="store_true", help="print only; leave README alone")
     return parser
+
+
+def _variant_file(data: Path, name: str) -> Path:
+    """data/variants/<name> in the repo layout; <data>/<name> in flat test fixtures."""
+    nested = data / "variants" / name
+    return nested if nested.exists() else data / name
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    """Run every stub judge offline; print the detection matrix and fill the README fence."""
+    from judge_audit import card, decide, judges, probes
+    from judge_audit.schema import load_audit_config, load_items, load_labels
+
+    t = decide.load_thresholds(args.thresholds)
+    repeats = load_audit_config(args.config).repeats
+    generated = [
+        row
+        for name in ("p1_vi.jsonl", "p2_paraphrase.jsonl")
+        for row in probes.load_generated(_variant_file(args.data, name))
+    ]
+    variants = probes.build_audit_variants(
+        load_items(args.data / "items.jsonl"), load_labels(args.data / "labels.jsonl"), generated
+    )
+    matrix = decide.detection_matrix(variants, t, repeats)
+    table = card.detection_matrix(matrix)
+    print(table, end="")
+    if not args.no_readme:
+        text = args.readme.read_text(encoding="utf-8")
+        args.readme.write_text(card.replace_fence(text, "MATRIX", table), encoding="utf-8")
+    errors = judges.detection_errors(matrix)
+    for e in errors:
+        print(f"detection error: {e}", file=sys.stderr)
+    return 1 if errors else 0
 
 
 def cmd_variants(args: argparse.Namespace) -> int:
@@ -79,6 +118,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "variants":
         return cmd_variants(args)
+    if args.command == "validate":
+        return cmd_validate(args)
     print(f"judge-audit {args.command}: not implemented", file=sys.stderr)
     return NOT_IMPLEMENTED_EXIT
 

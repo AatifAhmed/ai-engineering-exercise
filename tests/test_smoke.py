@@ -9,7 +9,7 @@ import judge_audit
 from judge_audit import cli
 
 EXPECTED = ("variants", "run", "report", "validate")
-NOT_IMPLEMENTED = ("run", "report", "validate")
+NOT_IMPLEMENTED = ("run", "report")
 
 
 def test_package_imports() -> None:
@@ -39,7 +39,7 @@ def test_missing_subcommand_is_usage_error() -> None:
 
 def test_module_entry_point_exit_code() -> None:
     proc = subprocess.run(
-        [sys.executable, "-m", "judge_audit.cli", "validate"],
+        [sys.executable, "-m", "judge_audit.cli", "run"],
         capture_output=True,
         text=True,
         check=False,
