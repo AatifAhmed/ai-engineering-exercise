@@ -32,3 +32,23 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest -q
+
+      # The audit tests itself: stub judges must be caught exactly as designed.
+      - name: Detection matrix (stub judges)
+        run: uv run judge-audit validate
+
+      # Rebuild every committed result from the committed raw responses. No API key.
+      - name: Rebuild reports from runs/raw
+        run: uv run judge-audit report --mode replay
+
+      - name: Committed results must match the rebuild
+        run: |
+          if ! git diff --exit-code -- README.md reports/; then
+            echo "::error::committed reports or README tables differ from a replay of runs/raw"
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain -- reports/)" ]; then
+            echo "::error::report rebuild created files that are not committed"
+            git status --porcelain -- reports/
+            exit 1
+          fi

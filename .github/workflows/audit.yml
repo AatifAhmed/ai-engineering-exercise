@@ -1,0 +1,53 @@
+name: Audit one judge (manual, paid)
+
+# Runs one live judge audit with the repository's GEMINI_API_KEY secret. Manual only:
+# every run spends money. It never pushes; the raw responses come back as an artifact
+# for a human to review and commit.
+
+on:
+  workflow_dispatch:
+    inputs:
+      judge:
+        description: "Pinned judge model ID from config/audit.yaml"
+        required: true
+        type: choice
+        options:
+          - gemini-3.5-flash-lite
+          - gemini-3.8-flash
+          - gemini-4-carbon
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    environment: paid-audit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Live judge run
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          JUDGE: ${{ inputs.judge }}
+        run: uv run judge-audit run --judge "$JUDGE" --mode live
+
+      - name: Rebuild reports with the new responses
+        run: uv run judge-audit report --mode replay --gate "${{ inputs.judge }}"
+
+      - name: Upload raw responses and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-${{ inputs.judge }}-${{ github.run_id }}
+          path: |
+            runs/raw/${{ inputs.judge }}.jsonl
+            reports/
+          if-no-files-found: warn
