@@ -9,7 +9,6 @@ import judge_audit
 from judge_audit import cli
 
 EXPECTED = ("variants", "run", "report", "validate")
-NOT_IMPLEMENTED = ("report",)
 
 
 def test_package_imports() -> None:
@@ -25,23 +24,17 @@ def test_help_lists_all_subcommands(capsys: pytest.CaptureFixture[str]) -> None:
         assert name in out
 
 
-@pytest.mark.parametrize("name", NOT_IMPLEMENTED)
-def test_subcommand_not_implemented_exits_2(name: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main([name]) == 2
-    assert "not implemented" in capsys.readouterr().err
-
-
 def test_missing_subcommand_is_usage_error() -> None:
     with pytest.raises(SystemExit) as exc:
         cli.main([])
     assert exc.value.code == 2
 
 
-def test_module_entry_point_exit_code() -> None:
+def test_module_entry_point_runs_help() -> None:
     proc = subprocess.run(
-        [sys.executable, "-m", "judge_audit.cli", "report"],
+        [sys.executable, "-m", "judge_audit.cli", "--help"],
         capture_output=True,
         text=True,
         check=False,
     )
-    assert proc.returncode == 2
+    assert proc.returncode == 0 and "validate" in proc.stdout
