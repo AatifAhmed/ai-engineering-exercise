@@ -15,7 +15,7 @@ concurrency: 4
 # Must not be one of the judges above; if it is, set generator_is_judge: true so the
 # card records it. null means not chosen yet: `judge-audit variants` refuses to run.
 variant_generator:
-  model: null
+  model: gemini-3.8-flash
   thinking_level: MEDIUM
   max_output_tokens: 8000
-  generator_is_judge: false
+  generator_is_judge: true   # chosen by the human; its judge card must say so

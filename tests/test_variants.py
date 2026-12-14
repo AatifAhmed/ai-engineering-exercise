@@ -229,8 +229,17 @@ def test_reply_from_response_reads_fake_sdk_object() -> None:
     )
 
 
-def test_cli_variants_refuses_without_a_generator_model(capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_variants_refuses_without_a_generator_model(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     from judge_audit import cli
 
-    assert cli.main(["variants"]) == 1  # committed config has model: null
+    config = tmp_path / "audit.yaml"
+    config.write_text(
+        "judges: [stub-judge-1]\nthinking_level: MEDIUM\nmax_output_tokens: 4000\n"
+        "repeats: 3\nconcurrency: 4\nvariant_generator:\n  model: null\n"
+        "  thinking_level: MEDIUM\n  max_output_tokens: 8000\n  generator_is_judge: false\n",
+        encoding="utf-8",
+    )
+    assert cli.main(["variants", "--config", str(config), "--out", str(tmp_path)]) == 1
     assert "not set" in capsys.readouterr().err
