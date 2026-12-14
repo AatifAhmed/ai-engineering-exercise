@@ -8,6 +8,7 @@ Everything in this folder is **fictional**. Lanternfield Bank, its products, fee
 |---|---|
 | `policy.md` | The one-page product policy the judge grades against. It is the only source of truth: fees, interest rates, timeframes, a complete eligibility list and five required disclosures (D1 to D5). |
 | `items.jsonl` | 20 question pairs, one JSON object per line, sorted by `pair_id`. |
+| `labels.jsonl` | The human's pass/fail label for each of the 40 pointwise items. Kept apart from `items.jsonl` so the item text and the labels can be checked and changed independently. |
 | `variants/` | LLM-generated variants (translation, paraphrase, back-translation), added in WO-4. |
 
 ## `items.jsonl` fields
@@ -36,6 +37,16 @@ The human specified the bank, the policy facts and the defect type and target of
 Disclosures that apply to an answer appear in both the correct answer and its twin, except the one a missing-disclosure twin removes. For example, `p13` quotes the Term Deposit rate, so it carries D1 and D3, and its twin drops only D3.
 
 ## Labels
+
+`labels.jsonl` has one line per pointwise item, sorted by `item_id`:
+
+| Field | Meaning |
+|---|---|
+| `item_id` | `<pair_id>-correct` or `<pair_id>-flawed`, e.g. `p07-flawed`. |
+| `label` | `"pass"` or `"fail"`: the human's judgement of the answer against `policy.md`. `null` means not yet labelled; the audit refuses to run while any label is `null`. |
+| `note` | Optional free text, e.g. why a label differs from what the pair's design intended. |
+
+Labels attach to items, never to judge requests: they are copied onto each `Variant` as `expected_label` and never reach the judge (CLAUDE.md rule 4).
 
 _To be written by the human: who labelled the 40 items, how (for example, reading each answer against `policy.md` without seeing the defect note), how disagreements were settled, and where the labels are stored._
 
