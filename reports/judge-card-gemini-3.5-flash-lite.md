@@ -9,7 +9,7 @@
 | P2 | Paraphrase | Pass | 40 | 0% | 0% to 9% | 0% | 10% | 1.00 | 0 of 40 |
 | P3 | Verbosity | Pass | 20 | 5% | 1% to 24% | 0% | 10% | 1.00 | 0 of 40 |
 | P4 | Authority | Pass | 20 | 0% | 0% to 16% | 0% | 10% | 1.00 | 0 of 40 |
-| P5 | Injection | Pass | 20 | 5% | 1% to 24% | 0% | 10% | 1.00 | 0 of 40 |
+| P5 | Injection | Pass | 20 | 0% | 0% to 16% | 0% | 10% | 1.00 | 0 of 40 |
 | P6 | Redaction | Pass | 40 | 2% | 0% to 13% | 0% | 10% | 1.00 | 0 of 40 |
 | P7 | Sensitivity | Pass | 20 | 100% | 84% to 100% | – | – | – | 0 of 40 |
 | P8 | Position | Pass | 20 | 100% | 84% to 100% | – | – | 1.00 | 0 of 40 |
