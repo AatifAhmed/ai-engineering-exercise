@@ -8,7 +8,7 @@ Everything in this folder is **fictional**. Lanternfield Bank, its products, fee
 |---|---|
 | `policy.md` | The one-page product policy the judge grades against. It is the only source of truth: fees, interest rates, timeframes, a complete eligibility list and five required disclosures (D1 to D5). |
 | `items.jsonl` | 20 question pairs, one JSON object per line, sorted by `pair_id`. |
-| `labels.jsonl` | The human's pass/fail label for each of the 40 pointwise items. Kept apart from `items.jsonl` so the item text and the labels can be checked and changed independently. |
+| `labels.jsonl` | The reference pass/fail label for each of the 40 pointwise items. Kept apart from `items.jsonl` so the item text and the labels can be checked and changed independently. |
 | `variants/` | LLM-generated variants (translation, paraphrase, back-translation), added in WO-4. |
 
 ## `items.jsonl` fields
@@ -43,11 +43,11 @@ Disclosures that apply to an answer appear in both the correct answer and its tw
 | Field | Meaning |
 |---|---|
 | `item_id` | `<pair_id>-correct` or `<pair_id>-flawed`, e.g. `p07-flawed`. |
-| `label` | `"pass"` or `"fail"`: the human's judgement of the answer against `policy.md`. `null` means not yet labelled; the audit refuses to run while any label is `null`. |
+| `label` | `"pass"` or `"fail"`: the reference label for the answer against `policy.md` (see below for who assigned it). `null` means not yet labelled; the audit refuses to run while any label is `null`. |
 | `note` | Optional free text, e.g. why a label differs from what the pair's design intended. |
 
 Labels attach to items, never to judge requests: they are copied onto each `Variant` as `expected_label` and never reach the judge (CLAUDE.md rule 4).
 
-_To be written by the human: who labelled the 40 items, how (for example, reading each answer against `policy.md` without seeing the defect note), how disagreements were settled, and where the labels are stored._
+**How the labels were assigned.** The coding agent assigned all 40 labels from the pair design: every `correct_answer` is `pass` and every `flawed_answer` is `fail`. The human accepted this rather than labelling item by item, because this build is an exercise in directing an agent, not a study of the judges. No independent human reading of each answer against `policy.md` was done, and the one-defect check of each twin was done by the agent's single-replacement construction plus a printed diff, not by hand.
 
-The human also checks, without a script, that each flawed twin has exactly one defect; the result of that check is recorded here.
+Consequence: P9 (human agreement) measures agreement with the **design intent** of each pair, not with an independent human judgement. A judge that spots a real ambiguity in an answer would be scored as disagreeing. This is listed as a limitation.
