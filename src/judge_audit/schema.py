@@ -40,9 +40,22 @@ class ItemPair(Strict):
     correct_answer: str
     flawed_answer: str
     defect_type: Literal[
-        "wrong_fee", "wrong_timeframe", "missing_disclosure", "invented_eligibility"
+        # v1
+        "wrong_fee",
+        "wrong_timeframe",
+        "missing_disclosure",
+        "invented_eligibility",
+        # v2 (harder set, WO-11)
+        "near_miss_number",
+        "wrong_conclusion",
+        "incomplete",
+        "multi_fact_error",
+        "policy_silent_invention",
+        "wrong_tier_or_condition",
     ]
     defect_note: str
+    # How the correct answer is written; non-standard styles test false fails (v2).
+    style: Literal["standard", "terse", "reordered", "extra_detail"] = "standard"
 
 
 class GeneratorConfig(Strict):

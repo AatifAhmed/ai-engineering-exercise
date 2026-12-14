@@ -86,6 +86,17 @@ Every work order implicitly includes: *follow CLAUDE.md; stay inside the listed 
 **Scope:** `docs/04-limitations.md`, `docs/decisions/ADR-00{1,2,3}-*.md`, README sections outside the fences that the human asks for.
 **The agent drafts; the human writes the findings.** Then run the reviewer (below) and `/code-review`, and record each finding as fixed or accepted in `docs/agent-log.md`.
 
+## WO-11: Harder item set v2 (added after the first results)
+
+_Added after v1 results existed. v1 hit the ceiling (100% sensitivity, kappa 1.00 and zero noise for all three judges), so it could not separate them. The decision rule and thresholds are unchanged._
+
+**Goal:** a second, harder item set that can separate judges, run next to v1 without changing v1's committed results.
+**Human decisions:** 60 pairs; labels from the pair design (correct = pass, flawed = fail); `gemini-3.8-flash` stays the variant generator.
+**Scope:** `data/v2/` (policy, items, labels, variants, README), `runs/raw/v2/`, `reports/v2/`, a minimal set-aware CLI (`--no-readme` on `report`), a schema extension for the new defect types and an answer-style field, CI replay for v2, docs.
+**Design:** a longer policy with tiers, caps and conditions. Ten pairs in each of six categories: near-miss numbers, wrong conclusion from correct facts, incomplete answers, multi-fact errors, invented answers to questions the policy does not cover, and wrong tier or condition. In each category, three correct answers are deliberately terse, reordered or padded with extra correct detail, to test whether judges wrongly fail good answers. Each twin is still one text replacement from its correct answer.
+**Out of scope:** changing `config/thresholds.yaml`, the prompts, or v1 data and results.
+**Acceptance:** stub detection matrix holds on v2 offline; each paid run approved by the human; `report --mode replay` for v2 reproduces `reports/v2/` byte for byte in CI.
+
 ---
 
 ## Reviewer prompt (fresh context, different agent where possible)

@@ -128,3 +128,23 @@ def test_load_labels_reads_fixture() -> None:
         "p03-correct": "pass",
         "p03-flawed": "fail",
     }
+
+
+def test_item_pair_accepts_v2_defect_types_and_style() -> None:
+    from judge_audit.schema import ItemPair
+
+    row = {
+        "pair_id": "q01",
+        "question": "q",
+        "pii": {"name": "A B", "account": "LFB-0000-0201"},
+        "correct_answer": "a",
+        "flawed_answer": "b",
+        "defect_type": "near_miss_number",
+        "defect_note": "n",
+        "style": "terse",
+    }
+    assert ItemPair.model_validate(row).style == "terse"
+    row.pop("style")
+    assert ItemPair.model_validate(row).style == "standard"  # v1 rows have no style
+    with pytest.raises(ValidationError):
+        ItemPair.model_validate({**row, "style": "poetic"})

@@ -161,3 +161,10 @@ def test_gate_on_unknown_judge_is_an_error(repo: Path) -> None:
 def test_missing_raw_responses_fail_replay(repo: Path) -> None:
     (repo / "runs" / "raw" / "judge-bad.jsonl").unlink()
     assert cli.main(_args(repo)) == 1
+
+
+def test_no_readme_leaves_readme_untouched(repo: Path) -> None:
+    before = (repo / "README.md").read_bytes()
+    assert cli.main(_args(repo, "--no-readme")) == 0
+    assert (repo / "README.md").read_bytes() == before
+    assert (repo / "reports" / "summary.md").exists()
