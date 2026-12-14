@@ -9,6 +9,10 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from judge_audit.schema import Variant
 
 SUBCOMMANDS: dict[str, str] = {
     "variants": "Generate LLM-written variants (translation, paraphrase) once.",
@@ -36,6 +40,13 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--config", type=Path, default=Path("config/audit.yaml"))
     v.add_argument("--items", type=Path, default=Path("data/items.jsonl"))
     v.add_argument("--out", type=Path, default=Path("data/variants"))
+    r = parsers["run"]
+    r.add_argument("--judge", required=True, help="pinned model ID from config/audit.yaml")
+    r.add_argument("--mode", choices=("live", "replay", "stub"), default="live")
+    r.add_argument("--data", type=Path, default=Path("data"))
+    r.add_argument("--config", type=Path, default=Path("config/audit.yaml"))
+    r.add_argument("--prompts", type=Path, default=Path("prompts"))
+    r.add_argument("--out", type=Path, default=Path("runs/raw"))
     val = parsers["validate"]
     val.add_argument("--data", type=Path, default=Path("data"))
     val.add_argument("--config", type=Path, default=Path("config/audit.yaml"))
@@ -51,21 +62,88 @@ def _variant_file(data: Path, name: str) -> Path:
     return nested if nested.exists() else data / name
 
 
-def cmd_validate(args: argparse.Namespace) -> int:
-    """Run every stub judge offline; print the detection matrix and fill the README fence."""
-    from judge_audit import card, decide, judges, probes
-    from judge_audit.schema import load_audit_config, load_items, load_labels
+def load_audit_config_repeats(path: Path) -> int:
+    from judge_audit.schema import load_audit_config
 
-    t = decide.load_thresholds(args.thresholds)
-    repeats = load_audit_config(args.config).repeats
+    return load_audit_config(path).repeats
+
+
+def load_variants(data: Path) -> "list[Variant]":
+    """The full audit variant set from a data folder (repo layout or flat fixture)."""
+    from judge_audit import probes
+    from judge_audit.schema import load_items, load_labels
+
     generated = [
         row
         for name in ("p1_vi.jsonl", "p2_paraphrase.jsonl")
-        for row in probes.load_generated(_variant_file(args.data, name))
+        for row in probes.load_generated(_variant_file(data, name))
     ]
-    variants = probes.build_audit_variants(
-        load_items(args.data / "items.jsonl"), load_labels(args.data / "labels.jsonl"), generated
+    return probes.build_audit_variants(
+        load_items(data / "items.jsonl"), load_labels(data / "labels.jsonl"), generated
     )
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    """Judge every variant with one model. live spends money: human approval each time."""
+    from judge_audit import cache, judges
+    from judge_audit.schema import load_audit_config
+    from judge_audit.variants import ModelVersionMismatch
+
+    config = load_audit_config(args.config)
+    variants = load_variants(args.data)
+    if args.mode == "stub":
+        key = {v.variant_id: str(v.expected_label) for v in variants}
+        stub = judges.make_stub(args.judge, key)
+        from judge_audit import probes
+
+        results = probes.run(stub, variants, config.repeats)
+        print(json.dumps({"stub": args.judge, "results": len(results)}, indent=2))
+        return 0
+    if args.judge not in config.judges:
+        print(f"{args.judge!r} is not a pinned judge in {args.config}", file=sys.stderr)
+        return 1
+    client = None
+    if args.mode == "live":
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(
+            http_options=types.HttpOptions(
+                retry_options=types.HttpRetryOptions(
+                    attempts=5, http_status_codes=[429, 500, 502, 503, 504]
+                )
+            )
+        )
+    judge = judges.GeminiJudge(
+        client=client,
+        model=args.judge,
+        thinking_level=config.thinking_level,
+        max_output_tokens=config.max_output_tokens,
+        policy=(args.data / "policy.md").read_text(encoding="utf-8"),
+        pointwise=judges.load_prompt(args.prompts / "judge_pointwise_v1.md"),
+        pairwise=judges.load_prompt(args.prompts / "judge_pairwise_v1.md"),
+    )
+    path = args.out / f"{args.judge}.jsonl"
+    try:
+        run = cache.run_cached(
+            judge, variants, config.repeats, cache.load_cache(path), args.mode, config.concurrency
+        )
+    except (ModelVersionMismatch, cache.CacheMiss) as exc:
+        print(f"run aborted, nothing written: {exc}", file=sys.stderr)
+        return 1
+    if args.mode == "live":
+        cache.write_cache(path, run.records)
+    print(json.dumps({"judge": args.judge, "mode": args.mode, **run.summary()}, indent=2))
+    return 0
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    """Run every stub judge offline; print the detection matrix and fill the README fence."""
+    from judge_audit import card, decide, judges
+
+    t = decide.load_thresholds(args.thresholds)
+    repeats = load_audit_config_repeats(args.config)
+    variants = load_variants(args.data)
     matrix = decide.detection_matrix(variants, t, repeats)
     table = card.detection_matrix(matrix)
     print(table, end="")
@@ -120,6 +198,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_variants(args)
     if args.command == "validate":
         return cmd_validate(args)
+    if args.command == "run":
+        return cmd_run(args)
     print(f"judge-audit {args.command}: not implemented", file=sys.stderr)
     return NOT_IMPLEMENTED_EXIT
 

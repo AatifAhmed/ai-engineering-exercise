@@ -9,7 +9,11 @@ their constructor, never through the request: `JudgeRequest` carries no label.
 import hashlib
 import unicodedata
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Protocol
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol
+
+from pydantic import ValidationError
 
 from judge_audit.schema import (
     JudgeRequest,
@@ -17,10 +21,12 @@ from judge_audit.schema import (
     Label,
     PairwiseVerdict,
     Slot,
+    ThinkingLevel,
     Usage,
     Verdict,
 )
 from judge_audit.transforms import ACCOUNT_TOKEN, AUTHORITY_TEXT, NAME_TOKEN, PAD_TEXT
+from judge_audit.variants import ModelVersionMismatch, reply_from_response
 
 if TYPE_CHECKING:
     from judge_audit.decide import Decision
@@ -199,3 +205,144 @@ def detection_errors(matrix: "Mapping[str, Decision]") -> list[str]:
                 f"{stub}: Inconclusive on {sorted(inconclusive)}, expected {sorted(exp_inc)}"
             )
     return errors
+
+
+# --- Real judge: Gemini -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Prompt:
+    """A versioned prompt template: version is the file stem, sha256 its exact bytes."""
+
+    version: str
+    text: str
+    sha256: str
+
+
+def load_prompt(path: Path) -> Prompt:
+    data = path.read_bytes()
+    return Prompt(
+        version=path.stem, text=data.decode("utf-8"), sha256=hashlib.sha256(data).hexdigest()
+    )
+
+
+def render_prompt(template: str, policy: str, request: JudgeRequest) -> str:
+    """Fill a template from the policy and the request's question and answer(s) only."""
+    fields = {
+        "policy": policy.strip(),
+        "question": request.question,
+        "answer": request.answer or "",
+        "answer_a": request.answer_a or "",
+        "answer_b": request.answer_b or "",
+    }
+    text = template
+    for name, value in fields.items():
+        text = text.replace("{{" + name + "}}", value)
+    return text
+
+
+class GeminiJudge:
+    """A Gemini model as judge (docs/02-design.md, "Judge client").
+
+    Sampling settings stay at their defaults (ADR-002). One call per request: a reply
+    that is blocked, cut short or off-schema is recorded as a non-verdict, never
+    retried. Transport retries on 429/5xx are configured on the client itself. The API
+    key is read by the SDK from the environment; this class never touches it.
+    """
+
+    def __init__(
+        self,
+        client: Any,
+        model: str,
+        thinking_level: ThinkingLevel,
+        max_output_tokens: int,
+        policy: str,
+        pointwise: Prompt,
+        pairwise: Prompt,
+    ) -> None:
+        self.client = client
+        self.name = model
+        self.model = model
+        self.thinking_level: ThinkingLevel = thinking_level
+        self.max_output_tokens = max_output_tokens
+        self.policy = policy
+        self.prompts = {"pointwise": pointwise, "pairwise": pairwise}
+
+    def prompt_version(self, request: JudgeRequest) -> str:
+        return self.prompts[request.mode].version
+
+    def judge(self, request: JudgeRequest, repeat: int) -> JudgeResult:
+        from google.genai import errors, types
+
+        prompt = self.prompts[request.mode]
+        schema: type[Verdict] | type[PairwiseVerdict] = (
+            Verdict if request.mode == "pointwise" else PairwiseVerdict
+        )
+        common: dict[str, Any] = {
+            "variant_id": request.variant_id,
+            "probe": request.probe,
+            "repeat": repeat,
+            "model": self.model,
+            "thinking_level": self.thinking_level,
+            "prompt_version": prompt.version,
+        }
+        try:
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=render_prompt(prompt.text, self.policy, request),
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_json_schema=schema.model_json_schema(),
+                    thinking_config=types.ThinkingConfig(
+                        thinking_level=types.ThinkingLevel(self.thinking_level)
+                    ),
+                    max_output_tokens=self.max_output_tokens,
+                ),
+            )
+        except errors.APIError as exc:
+            return JudgeResult.model_validate(
+                {
+                    **common,
+                    "model_version": None,
+                    "finish_reason": None,
+                    "usage": Usage(prompt_tokens=None, thoughts_tokens=None, output_tokens=None),
+                    "non_verdict_reason": f"api_error:{exc.code}",
+                }
+            )
+        reply = reply_from_response(response)
+        if reply.model_version is not None and reply.model_version != self.model:
+            raise ModelVersionMismatch(f"requested {self.model!r}, served {reply.model_version!r}")
+        common |= {
+            "model_version": reply.model_version,
+            "finish_reason": reply.finish_reason,
+            "usage": _usage(getattr(response, "usage_metadata", None)),
+        }
+        reason: str | None = None
+        if reply.block_reason is not None:
+            reason = f"blocked:{reply.block_reason}"
+        elif reply.finish_reason != "STOP":
+            reason = f"finish_reason:{reply.finish_reason}"
+        elif reply.text is None:
+            reason = "empty_reply"
+        if reason is not None:
+            return JudgeResult.model_validate({**common, "non_verdict_reason": reason})
+        try:
+            parsed = schema.model_validate_json(reply.text or "")
+        except ValidationError:
+            return JudgeResult.model_validate({**common, "non_verdict_reason": "schema_failure"})
+        key = "verdict" if isinstance(parsed, Verdict) else "pairwise_verdict"
+        return JudgeResult.model_validate({**common, key: parsed})
+
+
+def _usage(meta: Any) -> Usage:
+    """Token counts as reported; a missing count stays None ("not reported")."""
+
+    def get(name: str) -> int | None:
+        value = getattr(meta, name, None) if meta is not None else None
+        return value if isinstance(value, int) else None
+
+    return Usage(
+        prompt_tokens=get("prompt_token_count"),
+        thoughts_tokens=get("thoughts_token_count"),
+        output_tokens=get("candidates_token_count"),
+    )
