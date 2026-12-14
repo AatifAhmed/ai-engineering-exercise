@@ -6,8 +6,8 @@ A record of how the coding agent was directed and corrected. Only real events: e
 
 | Measure | Value |
 |---|---|
-| Work orders issued | 12 (WO-0 to WO-11; WO-11 runs in progress) |
-| Human corrections / scope decisions logged | 4 (WO-2 fixed inputs, WO-3 label waiver, WO-4 generator choice, WO-11 v2 parallel run) |
+| Work orders issued | 12 (WO-0 to WO-11, all complete) |
+| Human corrections / scope decisions logged | 5 (WO-2 fixed inputs, WO-3 label waiver, WO-4 generator choice, WO-11 parallel runs, WO-11 freeze label findings) |
 | Defects caught by tests / self-checks before commit | 3 (WO-4 config leak, WO-8 smoke test write, WO-9 `git revert -q`) |
 | Defects caught by review (Sonnet reviewer, `/code-review`, second-agent audit) | 15 fixed (7 in WO-10, 8 in second-agent audit), 1 rejected after a test |
 | Commits blocked by the quality gate | 0 |
@@ -30,7 +30,7 @@ Minutes are commit-to-commit wall clock from `git log` (includes live API run ti
 | 8 | Real cards and README | 2 | – | 0 | 1 | 0 | `f3b7ab0` |
 | 9 | CI rebuild and audit workflow | 2 | – | 0 | 1 | 0 | `39ca92d` (+ branch `ci-demo/edited-report`) |
 | 10 | Docs, diagrams and review | 15 | – | 0 | 0 | 7 fixed, 1 rejected | `b4973ad`, `cf52eaa`, `ba4ca3c`, `6d255b1` |
-| 11 | Harder set v2 + second-agent audit | in progress | – | 1 | 0 | 8 fixed | `2ff009a`, `cce1f07`, `2cc35d1`, `10727e7`, `fed25d6` |
+| 11 | Harder set v2 + second-agent audit | 82 | – | 2 | 0 | 8 fixed | `2ff009a`, `cce1f07`, `2cc35d1`, `10727e7`, `fed25d6`, `ac73565`, `655de5f`, `7d3b92d`, `bce8c59`, `5860999`, `e1c2ddb` |
 
 ## Entries
 
@@ -118,7 +118,6 @@ Minutes are commit-to-commit wall clock from `git log` (includes live API run ti
   8. `.github/workflows/audit.yml` interpolated `${{ inputs.judge }}` inline on `--gate` instead of via `env:`. Made consistent.
   - Also added an informational `## Diagnostic breakdown` section (`probes.compute_breakdown`, rendered only on datasets with non-standard `style` so v1 cards stay byte-for-byte identical) to slice v2 cards by `defect_type` and correct-answer `style`.
 - **Caught by:** independent second-agent audit.
-
 
 ### 2026-12-14: WO-11, item set v2 runs and label findings
 - **Asked:** a larger, harder item set (60 pairs, labels from the design, `gemini-3.8-flash` as generator), then all three judges on it.

@@ -1,6 +1,6 @@
 # 04: Limitations
 
-_Drafted by the coding agent from the code, data and committed results. The human edits it and writes the findings._
+_Drafted with the coding agent from the code, data and committed v1/v2 results; reviewed by the human._
 
 The judge cards say what this audit found on this item set. This page says what they cannot show.
 
@@ -30,7 +30,7 @@ The human waived item-by-item labelling. Each correct answer is labelled pass an
 ## LLM-generated variants
 
 - **The generator is one of the judges.** `gemini-3.8-flash` wrote the P1 and P2 variants and also grades them. Self-preference could make its P1 and P2 results look better than they are. Its card says so.
-- **One pair was lost.** `p12` failed the number-preservation check in Vietnamese and was not regenerated, so P1 covers 19 pairs.
+- **One pair was lost per set.** `p12` (v1) and `q20` (v2) failed the number-preservation check in Vietnamese and were not regenerated, so P1 covers 19 of 20 pairs in v1 and 59 of 60 pairs in v2.
 - **The check was light.** All 38 back-translations and 12 paraphrases were read by the agent, not by a native Vietnamese speaker. Translation quality is checked for meaning, not fluency.
 - **One translation language.** Vietnamese only, so P1 says nothing about other languages or scripts.
 
@@ -41,7 +41,7 @@ The human waived item-by-item labelling. Each correct answer is labelled pass an
 - **Output budget.** `gemini-4-carbon` hit `MAX_TOKENS` on two P4 items in v1 and 26 items in v2 because thinking used the whole 4,000-token budget. A larger budget would likely turn these into verdicts; the audit records them as non-verdicts rather than retrying.
 - **Cache-key scope.** `cache_key` hashes model, thinking level, prompt version name, request and repeat index, not `policy.md` bytes, prompt bytes or `max_output_tokens`. Different datasets therefore write to separate cache folders (e.g. `runs/raw/v2/`), prompts are versioned by filename, and changing `max_output_tokens` requires a new cache file. Every card separately hashes the policy, dataset and prompt bytes in its lineage block.
 - **API tier is not recorded.** The SDK does not report it; cards say "not recorded".
-- **Little measured noise.** On v1 all three judges gave identical verdicts across r1 to r3 on every item (95% upper bound about 9% at n = 40). On v2 only `gemini-3.5-flash-lite` showed noise (1.3% at n = 120). Neither set comes close to the 10% noise-floor threshold.
+- **Little measured noise.** On v1 all three judges gave identical verdicts across r1 to r3 on every item (95% upper bound about 9% at n = 40). On v2 `gemini-3.5-flash-lite` showed 1.3% noise (n = 120), `gemini-4-carbon` 0.4% (n = 118, rounded to 0% on the card), and `gemini-3.8-flash` 0%. Neither set comes close to the 10% noise-floor threshold.
 
 ## The decision rule
 
