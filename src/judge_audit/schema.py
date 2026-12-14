@@ -76,7 +76,8 @@ class AuditConfig(Strict):
     judges: tuple[str, ...]
     thinking_level: ThinkingLevel
     max_output_tokens: int
-    repeats: int
+    # Noise floor (P0) is defined over r1, r2, r3 (docs/03-preregistration.md).
+    repeats: Literal[3]
     concurrency: int
     variant_generator: GeneratorConfig
 

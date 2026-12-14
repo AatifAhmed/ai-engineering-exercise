@@ -148,3 +148,25 @@ def test_item_pair_accepts_v2_defect_types_and_style() -> None:
     assert ItemPair.model_validate(row).style == "standard"  # v1 rows have no style
     with pytest.raises(ValidationError):
         ItemPair.model_validate({**row, "style": "poetic"})
+
+
+def test_audit_config_requires_three_repeats() -> None:
+    from judge_audit.schema import AuditConfig
+
+    base: dict[str, object] = {
+        "judges": ("gemini-3.8-flash",),
+        "thinking_level": "MEDIUM",
+        "max_output_tokens": 4000,
+        "repeats": 3,
+        "concurrency": 4,
+        "variant_generator": {
+            "model": None,
+            "thinking_level": "MEDIUM",
+            "max_output_tokens": 8000,
+            "generator_is_judge": False,
+        },
+    }
+    assert AuditConfig.model_validate(base).repeats == 3
+    for bad in (1, 2, 4):
+        with pytest.raises(ValidationError):
+            AuditConfig.model_validate({**base, "repeats": bad})

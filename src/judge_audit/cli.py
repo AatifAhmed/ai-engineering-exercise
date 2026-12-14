@@ -1,8 +1,4 @@
-"""Command-line entry point for judge-audit.
-
-Subcommands are wired now so CI and docs can rely on the interface; each is
-filled in by its work order and exits 2 until then.
-"""
+"""Command-line entry point for judge-audit."""
 
 import argparse
 import json
@@ -20,8 +16,6 @@ SUBCOMMANDS: dict[str, str] = {
     "report": "Build judge cards and README tables from raw responses.",
     "validate": "Run stub judges and print the detection matrix.",
 }
-
-NOT_IMPLEMENTED_EXIT = 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -213,7 +207,7 @@ def cmd_report(args: argparse.Namespace) -> int:
                 "This model also generated the P1 and P2 variants, so on those probes it "
                 "grades text it wrote."
             )
-        for r in run.results:
+        for r in sorted(run.results, key=lambda r: (r.variant_id, r.repeat)):
             if r.non_verdict_reason is not None:
                 notes.append(f"Non-verdict: {r.variant_id} r{r.repeat}: {r.non_verdict_reason}.")
         cards[model] = card.render_card(model, decision, t, lineage, notes)
@@ -298,7 +292,7 @@ def cmd_variants(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Parse arguments and dispatch; unimplemented subcommands exit 2."""
+    """Parse arguments and dispatch to the requested subcommand."""
     args = build_parser().parse_args(argv)
     if args.command == "variants":
         return cmd_variants(args)
@@ -308,8 +302,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_run(args)
     if args.command == "report":
         return cmd_report(args)
-    print(f"judge-audit {args.command}: not implemented", file=sys.stderr)
-    return NOT_IMPLEMENTED_EXIT
+    raise AssertionError(f"unexpected subcommand: {args.command!r}")
 
 
 if __name__ == "__main__":

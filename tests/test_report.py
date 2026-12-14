@@ -168,3 +168,38 @@ def test_no_readme_leaves_readme_untouched(repo: Path) -> None:
     assert cli.main(_args(repo, "--no-readme")) == 0
     assert (repo / "README.md").read_bytes() == before
     assert (repo / "reports" / "summary.md").exists()
+
+
+def test_non_verdict_notes_are_sorted_by_variant_and_repeat(repo: Path) -> None:
+    raw_path = repo / "runs" / "raw" / "judge-good.jsonl"
+    records = cache.load_cache(raw_path)
+    # Pick two records whose cache-key sort order is the reverse of (variant_id, repeat).
+    ordered_by_key = sorted(records.items(), key=lambda kv: kv[0])
+    pair: tuple[tuple[str, JudgeResult], tuple[str, JudgeResult]] | None = None
+    for idx, first in enumerate(ordered_by_key):
+        for second in ordered_by_key[idx + 1 :]:
+            if (first[1].variant_id, first[1].repeat) > (second[1].variant_id, second[1].repeat):
+                pair = (first, second)
+                break
+        if pair is not None:
+            break
+    assert pair is not None
+    updated = dict(records)
+    for k, r in pair:
+        updated[k] = r.model_copy(
+            update={
+                "verdict": None,
+                "pairwise_verdict": None,
+                "finish_reason": "MAX_TOKENS",
+                "non_verdict_reason": "finish_reason:MAX_TOKENS",
+            }
+        )
+    cache.write_cache(raw_path, updated)
+    assert cli.main(_args(repo, "--no-readme")) == 0
+    card = (repo / "reports" / "judge-card-judge-good.md").read_text("utf-8")
+    nv_lines = [line for line in card.splitlines() if line.startswith("- Non-verdict: ")]
+    expected = [
+        f"- Non-verdict: {r.variant_id} r{r.repeat}: finish_reason:MAX_TOKENS."
+        for _, r in sorted(pair, key=lambda kv: (kv[1].variant_id, kv[1].repeat))
+    ]
+    assert nv_lines == expected

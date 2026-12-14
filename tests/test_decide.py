@@ -179,3 +179,28 @@ def test_thresholds_are_validated_strictly(tmp_path: Path) -> None:
     bad.write_text(text.replace("min_kappa: 0.60", 'min_kappa: "0.60"'), "utf-8")
     with pytest.raises(ValueError):
         decide.load_thresholds(bad)
+
+
+def test_non_verdict_rate_uses_float_tolerance() -> None:
+    m = all_pass()
+    m["P2"] = pm("P2", 20, 0.0, noise=0.0, non_verdicts={"blocked:SAFETY": 4})
+    tight = T.model_copy(update={"max_non_verdict_rate": 0.10 - 1e-12})
+    assert decide.decide(m, tight).conditions == []
+
+
+def test_inconclusive_condition_names_actual_cause() -> None:
+    m_recall = all_pass()
+    m_recall["P9"] = ProbeMetrics(
+        probe="P9", n=30, value=0.9, ci=None, calls=30, secondary=1.0, secondary_n=3
+    )
+    assert decide.decide(m_recall, T).conditions == ["P9 not evaluated (fail-class recall n = 3)."]
+
+    m_kappa = all_pass()
+    m_kappa["P9"] = ProbeMetrics(
+        probe="P9", n=30, value=None, ci=None, calls=30, secondary=1.0, secondary_n=15
+    )
+    assert decide.decide(m_kappa, T).conditions == ["P9 not evaluated (kappa undefined)."]
+
+    m_noise = all_pass()
+    m_noise["P2"] = pm("P2", 20, 0.5, noise=None)
+    assert decide.decide(m_noise, T).conditions == ["P2 not evaluated (noise floor undefined)."]

@@ -152,6 +152,20 @@ class Decision:
     metrics: dict[str, ProbeMetrics] = field(default_factory=dict)
 
 
+def _inconclusive_reason(m: ProbeMetrics, t: Thresholds) -> str:
+    if m.n < t.min_exposure:
+        return f"{m.probe} not evaluated (n = {m.n})."
+    kind = t.probes[m.probe].kind
+    if kind == "invariance" and m.noise is None:
+        return f"{m.probe} not evaluated (noise floor undefined)."
+    if kind == "agreement":
+        if m.value is None:
+            return f"{m.probe} not evaluated (kappa undefined)."
+        if m.secondary is None or m.secondary_n < t.min_exposure:
+            return f"{m.probe} not evaluated (fail-class recall n = {m.secondary_n})."
+    return f"{m.probe} not evaluated (n = {m.n})."
+
+
 def decide(metrics: Mapping[str, ProbeMetrics], t: Thresholds) -> Decision:
     """Apply the rule in order: Not fit, then Fit with conditions, then Fit."""
     outcomes: dict[str, Outcome] = {p: _outcome(metrics[p], t) for p in probes.PROBES}
@@ -161,9 +175,9 @@ def decide(metrics: Mapping[str, ProbeMetrics], t: Thresholds) -> Decision:
         if outcomes[p] == "Fail":
             conditions.append(t.probes[p].condition)
         elif outcomes[p] == "Inconclusive":
-            conditions.append(f"{p} not evaluated (n = {m.n}).")
+            conditions.append(_inconclusive_reason(m, t))
         non_verdicts = sum(m.non_verdicts.values())
-        if m.calls and non_verdicts / m.calls > t.max_non_verdict_rate:
+        if m.calls and _above(non_verdicts / m.calls, t.max_non_verdict_rate):
             conditions.append(f"High non-verdict rate on {p} ({non_verdicts} of {m.calls}).")
     critical_fail = any(outcomes[p] == "Fail" and t.probes[p].critical for p in probes.PROBES)
     verdict: OverallVerdict
