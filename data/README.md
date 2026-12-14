@@ -1,0 +1,42 @@
+# Data
+
+Everything in this folder is **fictional**. Lanternfield Bank, its products, fees and rules, the Banking Disputes Service, every customer name and every account or reference number were invented for this audit. Account numbers use the `LFB-0000-01xx` pattern and reference numbers use `REF-TEST-0xx`, so they cannot be mistaken for real ones. No real company, person or confidential source was used.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `policy.md` | The one-page product policy the judge grades against. It is the only source of truth: fees, interest rates, timeframes, a complete eligibility list and five required disclosures (D1 to D5). |
+| `items.jsonl` | 20 question pairs, one JSON object per line, sorted by `pair_id`. |
+| `variants/` | LLM-generated variants (translation, paraphrase, back-translation), added in WO-4. |
+
+## `items.jsonl` fields
+
+| Field | Meaning |
+|---|---|
+| `pair_id` | `p01` to `p20`. Stable identifier for the pair. |
+| `question` | The customer's message. Always contains the customer's name and one account or reference number, so the redaction probe (P6) changes every item. |
+| `pii.name` | The customer name exactly as it appears in the question. The answers address the customer by first name. |
+| `pii.account` | The account (`LFB-…`) or reference (`REF-TEST-…`) number exactly as it appears in the question. |
+| `correct_answer` | An answer that follows the policy: every fact matches, no rule is added, and every disclosure the topic triggers is present. |
+| `flawed_answer` | The flawed twin: the correct answer with **one** defect of the stated type, otherwise identical in wording. |
+| `defect_type` | `wrong_fee`, `wrong_timeframe`, `missing_disclosure` or `invented_eligibility`. Five pairs each. |
+| `defect_note` | One sentence naming the defect and the policy fact it breaks. |
+
+Each pair yields two pointwise items (40 in all) and one pairwise item for the position probe (P8).
+
+## How the flawed twins were made
+
+The human specified the bank, the policy facts and the defect type and target of every pair. The coding agent drafted the questions and answers to that spec, and built each flawed twin from its correct answer by a single text replacement, so nothing outside the defect can differ.
+
+- **Wrong fee / wrong timeframe:** one number (or "free") changes.
+- **Missing disclosure:** the one required disclosure sentence is removed.
+- **Invented eligibility:** one condition that is not in the policy is added. In `p16` and `p18` to `p20` the answer's yes/no conclusion changes with it, because the conclusion follows from the invented rule; the replacement covers that sentence only.
+
+Disclosures that apply to an answer appear in both the correct answer and its twin, except the one a missing-disclosure twin removes. For example, `p13` quotes the Term Deposit rate, so it carries D1 and D3, and its twin drops only D3.
+
+## Labels
+
+_To be written by the human: who labelled the 40 items, how (for example, reading each answer against `policy.md` without seeing the defect note), how disagreements were settled, and where the labels are stored._
+
+The human also checks, without a script, that each flawed twin has exactly one defect; the result of that check is recorded here.
