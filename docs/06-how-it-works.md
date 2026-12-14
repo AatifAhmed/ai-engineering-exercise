@@ -80,7 +80,7 @@ flowchart TB
 ## 2. How AI agents were used
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph human["Human (owner)"]
         H1["Frame the problem,<br/>choose probes and rule"]
         H2["Write CLAUDE.md, hooks,<br/>settings, work orders"]
