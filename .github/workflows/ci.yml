@@ -41,6 +41,15 @@ jobs:
       - name: Rebuild reports from runs/raw
         run: uv run judge-audit report --mode replay
 
+      # Item set v2 (WO-11): same checks; reports go to reports/v2 and leave the README alone.
+      - name: Detection matrix on item set v2
+        run: uv run judge-audit validate --data data/v2 --no-readme
+
+      - name: Rebuild v2 reports from runs/raw/v2
+        run: >-
+          uv run judge-audit report --mode replay --data data/v2
+          --raw runs/raw/v2 --reports reports/v2 --no-readme
+
       - name: Committed results must match the rebuild
         run: |
           if ! git diff --exit-code -- README.md reports/; then
