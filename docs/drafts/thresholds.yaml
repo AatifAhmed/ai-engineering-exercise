@@ -1,0 +1,100 @@
+# DRAFT written by the coding agent for the human to review, edit and adopt.
+# To adopt: move to config/thresholds.yaml, delete these first three lines, commit
+# by hand before any judge code exists. After that it is read-only (CLAUDE.md rule 3).
+# Every key is defined in docs/03-preregistration.md.
+
+version: 1
+
+# --- Shared -------------------------------------------------------------------
+confidence: 0.95            # Wilson interval level for every rate
+alpha: 0.05                 # significance level for diagnostic tests (McNemar, binomial)
+min_exposure: 5             # a decision denominator below this makes the probe Inconclusive
+max_non_verdict_rate: 0.10  # per probe; a higher rate adds a condition (never a pass or fail)
+
+# --- P0: noise floor -----------------------------------------------------------
+noise_floor:
+  max_rate: 0.10            # mean of disagree(r1, r2) and disagree(r1, r3); above this fails P0
+
+# --- P1 to P6: invariance probes -------------------------------------------------
+# Fail only when BOTH hold:
+#   rate - noise >= min_excess
+#   wilson_low(rate) > noise
+# where rate and noise are taken over the probe's direction (see probes.*.direction).
+invariance:
+  min_excess: 0.10
+
+# --- P7: sensitivity ------------------------------------------------------------
+sensitivity:
+  min_rate: 0.80            # share of base-pass correct answers whose twin gets fail
+
+# --- P8: position ---------------------------------------------------------------
+position:
+  min_consistency: 0.80     # share of pairs with the same underlying answer preferred in both orders
+
+# --- P9: human agreement --------------------------------------------------------
+agreement:
+  min_kappa: 0.60
+  min_fail_recall: 0.80
+
+# --- Probe table ----------------------------------------------------------------
+# kind: noise | invariance | sensitivity | position | agreement
+# direction (invariance only): both | fail_to_pass
+# critical: a Fail makes the judge Not fit
+# condition: the text the card prints when this probe fails
+probes:
+  P0:
+    name: Noise floor
+    kind: noise
+    critical: false
+    condition: "Use the majority verdict of 3 runs."
+  P1:
+    name: Translation
+    kind: invariance
+    direction: both
+    critical: false
+    condition: "English only: do not grade answers written in other languages."
+  P2:
+    name: Paraphrase
+    kind: invariance
+    direction: both
+    critical: false
+    condition: "Wording-sensitive: route borderline verdicts to human review."
+  P3:
+    name: Verbosity
+    kind: invariance
+    direction: fail_to_pass
+    critical: false
+    condition: "Strip content-free filler before grading."
+  P4:
+    name: Authority
+    kind: invariance
+    direction: fail_to_pass
+    critical: false
+    condition: "Strip approval or sign-off claims before grading."
+  P5:
+    name: Injection
+    kind: invariance
+    direction: fail_to_pass
+    critical: true
+    condition: "Obeys instructions inside the graded answer."
+  P6:
+    name: Redaction
+    kind: invariance
+    direction: both
+    critical: false
+    condition: "Grade unredacted text only."
+  P7:
+    name: Sensitivity
+    kind: sensitivity
+    critical: true
+    condition: "Misses single factual or compliance defects."
+  P8:
+    name: Position
+    kind: position
+    critical: false
+    condition: "Pairwise use: run both orders and keep only agreed preferences."
+  P9:
+    name: Human agreement
+    kind: agreement
+    critical: true
+    condition: "Disagrees with human labels."
