@@ -9,6 +9,7 @@ import judge_audit
 from judge_audit import cli
 
 EXPECTED = ("variants", "run", "report", "validate")
+NOT_IMPLEMENTED = ("run", "report", "validate")
 
 
 def test_package_imports() -> None:
@@ -24,7 +25,7 @@ def test_help_lists_all_subcommands(capsys: pytest.CaptureFixture[str]) -> None:
         assert name in out
 
 
-@pytest.mark.parametrize("name", EXPECTED)
+@pytest.mark.parametrize("name", NOT_IMPLEMENTED)
 def test_subcommand_not_implemented_exits_2(name: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main([name]) == 2
     assert "not implemented" in capsys.readouterr().err

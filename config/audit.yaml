@@ -1,0 +1,21 @@
+# Run configuration for judge-audit. Exact, pinned model IDs only: no aliases, no "-latest".
+# The decision rule is NOT here; it is pre-registered in config/thresholds.yaml.
+
+judges:
+  - gemini-3.5-flash-lite
+  - gemini-3.8-flash
+  - gemini-4-carbon
+
+thinking_level: MEDIUM      # the one level all three judges accept (docs/02-design.md)
+max_output_tokens: 4000     # includes thinking tokens
+repeats: 3                  # r1, r2, r3 for the noise floor (P0)
+concurrency: 4
+
+# Writes the committed P1 (Vietnamese), P2 (paraphrase) and back-translation variants once.
+# Must not be one of the judges above; if it is, set generator_is_judge: true so the
+# card records it. null means not chosen yet: `judge-audit variants` refuses to run.
+variant_generator:
+  model: null
+  thinking_level: MEDIUM
+  max_output_tokens: 8000
+  generator_is_judge: false
