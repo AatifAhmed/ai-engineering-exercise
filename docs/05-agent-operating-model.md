@@ -8,7 +8,7 @@ How the coding agent was used and controlled in this repository. The aim was the
 |---|---|
 | Frames the problem, chooses the probes and the decision rule | Scaffolds the project, CI and config |
 | Writes the policy facts and the defect in each flawed answer | Drafts questions and answers to that spec |
-| Labels all 40 items; checks each flawed twin has exactly one defect | Writes transforms, statistics and report code, tests first |
+| Labels all 40 items and checks each flawed twin has one defect *(planned; waived in WO-3 in favour of design-intent labels and diff review — logged in `docs/agent-log.md` and `docs/04-limitations.md`)* | Writes transforms, statistics and report code, tests first |
 | Supplies statistics test values from independent reference libraries, spot-checked by hand | Implements against those values without changing them |
 | Approves every live (paid) run, reads every diff, approves every commit and push | Runs lint, types and tests before reporting done; makes each commit and push only after the human approves it |
 | Writes the findings and limitations | Drafts docs from the code for the human to edit |

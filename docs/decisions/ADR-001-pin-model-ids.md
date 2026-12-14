@@ -15,6 +15,5 @@ A judge card is evidence about one model. If the model behind an ID changes (an 
 
 ## Consequences
 
-- A provider-side version bump fails the run loudly; a human decides whether to re-audit.
-- If `model_version` is absent from a response, it is stored as not reported and does not fail the run; this is a gap, listed in the limitations.
+- A provider-side version bump or a missing `model_version` fails the run loudly (`ModelVersionMismatch`, enforced in `judges.GeminiJudge` and `variants._parse`); a human decides whether to re-audit.
 - All committed runs (`gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-4-carbon`, and the variant generator) resolved to exactly the requested ID.

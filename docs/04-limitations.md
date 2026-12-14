@@ -26,6 +26,7 @@ The human waived item-by-item labelling. Each correct answer is labelled pass an
 - **One vendor, three models.** The `Judge` protocol allows other vendors; none were run.
 - **One thinking level (MEDIUM), one prompt version, default sampling.** No sweep of thinking levels or prompts (non-goal). Results can change with any of these, which is why the cache key and the card record them.
 - **Output budget.** `gemini-4-carbon` hit `MAX_TOKENS` on two P4 items because thinking used the whole 4,000-token budget. A larger budget would likely turn these into verdicts; the audit records them as non-verdicts rather than retrying.
+- **Cache-key scope.** `cache_key` hashes model, thinking level, prompt version name, request and repeat index, not `policy.md` bytes, prompt bytes or `max_output_tokens`. Different datasets therefore write to separate cache folders (e.g. `runs/raw/v2/`), prompts are versioned by filename, and changing `max_output_tokens` requires a new cache file. Every card separately hashes the policy, dataset and prompt bytes in its lineage block.
 - **API tier is not recorded.** The SDK does not report it; cards say "not recorded".
 - **Zero measured noise.** All three judges gave identical verdicts across r1 to r3 on every item. At n = 40 the 95% upper bound on the noise rate is about 9%, so some run-to-run variation can still exist.
 

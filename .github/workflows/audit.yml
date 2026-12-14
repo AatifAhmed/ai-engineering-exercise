@@ -40,7 +40,9 @@ jobs:
         run: uv run judge-audit run --judge "$JUDGE" --mode live
 
       - name: Rebuild reports with the new responses
-        run: uv run judge-audit report --mode replay --gate "${{ inputs.judge }}"
+        env:
+          JUDGE: ${{ inputs.judge }}
+        run: uv run judge-audit report --mode replay --gate "$JUDGE"
 
       - name: Upload raw responses and reports
         if: always()
