@@ -10,6 +10,19 @@ The judge cards say what this audit found on this item set. This page says what 
 - **Every flawed twin has one clear, single-phrase defect** (a wrong number, a missing sentence, an added condition). All three judges scored 100% sensitivity and kappa 1.00. The set is too easy to separate the judges. Harder items (subtle disclosures, partial answers, answers that are right for a different reason) are needed to test grading quality, not just robustness.
 - **One policy, one task, one domain.** Results do not transfer to other grading tasks, longer policies or other industries.
 
+## Item set v2 is harder, and still near the ceiling
+
+v2 (`data/v2/`, WO-11) was designed **after** seeing v1's ceiling: 60 pairs in six harder categories, plus 18 correct answers written tersely, reordered or with extra correct detail. Thresholds were not changed.
+
+- **All three judges are Fit on v2 too.** Every judge caught 100% of flawed twins at r1 in every category, including near-miss numbers, wrong conclusions, incomplete answers and invented answers to uncovered questions. v2 separates the judges only at the margins.
+- **More exposure, same bar.** P3 to P5 are exposed on about 60 base-fail items, but the pre-registered `min_excess` of 0.10 keeps the smallest flaggable flip rate at about 11%. A bigger set narrows intervals; it does not lower that bar.
+- **Where the judges differ:**
+  - `gemini-3.5-flash-lite` has 1.3% run-to-run noise, and its few flips cluster on **incomplete** answers (q21, q23, q27, q28, q29). Those flawed answers fail at r1, but they flip to pass under translation, padding, injection or redaction, or simply on a rerun. Omissions are where the smaller judge sits on the edge. The r1 breakdown on its card (100%) hides this; the flip lists in the raw responses show it.
+  - `gemini-3.8-flash` flipped twice in 1,198 calls.
+  - `gemini-4-carbon` failed two "correct" answers (q14, q34), giving kappa 0.97. Its rationales point to real gaps under policy v2 rule 3: q34 says "yes" to a Saver without the one-Saver-per-customer limit, and q14 approves a joint Everyday Account without the residential-address requirement. These are **label findings**: the design labels were wrong, not the judge. They were not relabelled after the fact, so the card counts them as disagreements.
+- **Thinking budget on correct answers.** `gemini-4-carbon` returned 26 `MAX_TOKENS` non-verdicts on v2, all on correct answers. 16 of them are authority (P4) or injection (P5) variants: a correct answer that carries an approval claim or a hidden instruction makes it deliberate until the 4,000-token budget runs out. q27-correct ran out on all three base repeats and drops out of every comparison anchored on r1. Every non-verdict rate stayed under the 10% condition threshold.
+- **No false fails on unusual styles.** None of the judges failed a terse, reordered or padded correct answer at r1. The style test did not find wording bias at this size (6 answers per style).
+
 ## Labels are the design, not an independent human reading
 
 The human waived item-by-item labelling. Each correct answer is labelled pass and each flawed twin fail, assigned by the coding agent from the pair design (`data/README.md`). P9 therefore measures agreement with design intent. A judge that spotted a genuine ambiguity would be scored as disagreeing, and an error in the design would not be caught. The one-defect check of each twin was also done by construction and a printed diff, not by hand.
@@ -25,10 +38,10 @@ The human waived item-by-item labelling. Each correct answer is labelled pass an
 
 - **One vendor, three models.** The `Judge` protocol allows other vendors; none were run.
 - **One thinking level (MEDIUM), one prompt version, default sampling.** No sweep of thinking levels or prompts (non-goal). Results can change with any of these, which is why the cache key and the card record them.
-- **Output budget.** `gemini-4-carbon` hit `MAX_TOKENS` on two P4 items because thinking used the whole 4,000-token budget. A larger budget would likely turn these into verdicts; the audit records them as non-verdicts rather than retrying.
+- **Output budget.** `gemini-4-carbon` hit `MAX_TOKENS` on two P4 items in v1 and 26 items in v2 because thinking used the whole 4,000-token budget. A larger budget would likely turn these into verdicts; the audit records them as non-verdicts rather than retrying.
 - **Cache-key scope.** `cache_key` hashes model, thinking level, prompt version name, request and repeat index, not `policy.md` bytes, prompt bytes or `max_output_tokens`. Different datasets therefore write to separate cache folders (e.g. `runs/raw/v2/`), prompts are versioned by filename, and changing `max_output_tokens` requires a new cache file. Every card separately hashes the policy, dataset and prompt bytes in its lineage block.
 - **API tier is not recorded.** The SDK does not report it; cards say "not recorded".
-- **Zero measured noise.** All three judges gave identical verdicts across r1 to r3 on every item. At n = 40 the 95% upper bound on the noise rate is about 9%, so some run-to-run variation can still exist.
+- **Little measured noise.** On v1 all three judges gave identical verdicts across r1 to r3 on every item (95% upper bound about 9% at n = 40). On v2 only `gemini-3.5-flash-lite` showed noise (1.3% at n = 120). Neither set comes close to the 10% noise-floor threshold.
 
 ## The decision rule
 

@@ -119,3 +119,10 @@ Minutes are commit-to-commit wall clock from `git log` (includes live API run ti
   - Also added an informational `## Diagnostic breakdown` section (`probes.compute_breakdown`, rendered only on datasets with non-standard `style` so v1 cards stay byte-for-byte identical) to slice v2 cards by `defect_type` and correct-answer `style`.
 - **Caught by:** independent second-agent audit.
 
+
+### 2026-12-14: WO-11, item set v2 runs and label findings
+- **Asked:** a larger, harder item set (60 pairs, labels from the design, `gemini-3.8-flash` as generator), then all three judges on it.
+- **Agent did:** wrote policy v2 and 60 pairs in six categories with 18 unusually styled correct answers; generated variants (q20 rejected in Vietnamese); ran the three judges. At my request it switched from sequential to parallel judge runs, stopping the sequential chain about 40 seconds in. The discarded flash-lite calls were lost by design, because nothing is written until a run completes.
+- **Result:** all three judges Fit on v2. `gemini-4-carbon` failed two correct answers (q14, q34). Its rationales identified omissions under policy v2 rule 3 that the agent's design labels had missed.
+- **I changed:** nothing yet. The agent recommended not relabelling after seeing judge output, and recorded the two items as label findings in `docs/04-limitations.md`.
+- **Caught by:** the judge under audit (an example of why independent labels matter).
