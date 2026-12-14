@@ -203,3 +203,27 @@ def test_non_verdict_notes_are_sorted_by_variant_and_repeat(repo: Path) -> None:
         for _, r in sorted(pair, key=lambda kv: (kv[1].variant_id, kv[1].repeat))
     ]
     assert nv_lines == expected
+
+
+def test_report_renders_diagnostic_breakdown_only_for_styled_datasets(repo: Path) -> None:
+    # Default fixture has all standard styles -> no breakdown section (keeps v1 cards unchanged).
+    assert cli.main(_args(repo, "--no-readme")) == 0
+    card_v1 = (repo / "reports" / "judge-card-judge-good.md").read_text("utf-8")
+    assert "## Diagnostic breakdown" not in card_v1
+
+    # Add a non-standard style to one item -> breakdown section appears on the card.
+    import json
+
+    items_path = repo / "data" / "items.jsonl"
+    lines = items_path.read_text("utf-8").splitlines()
+    first_obj = json.loads(lines[0])
+    first_obj["style"] = "terse"
+    items_path.write_text("\n".join([json.dumps(first_obj), *lines[1:]]) + "\n", "utf-8")
+    assert cli.main(_args(repo, "--no-readme")) == 0
+    card_v2 = (repo / "reports" / "judge-card-judge-good.md").read_text("utf-8")
+    assert "## Diagnostic breakdown" in card_v2
+    assert (
+        "| Defect category | Pairs | Correct passed | Flawed caught | Sensitivity (P7) |" in card_v2
+    )
+    assert "| Correct-answer style | n | Passed | False-fail rate |" in card_v2
+    assert "| terse | 1 | 100% (1/1) | 0% (0/1) |" in card_v2

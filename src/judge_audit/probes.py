@@ -303,3 +303,96 @@ def _agreement(
         non_verdicts=_non_verdicts(r1_calls),
         details={"accuracy": stats.accuracy(human, model)},
     )
+
+
+# --- Diagnostic breakdown by defect category and answer style -------------------------
+
+STYLE_ORDER: tuple[str, ...] = ("standard", "terse", "reordered", "extra_detail")
+
+
+@dataclass(frozen=True)
+class CategoryBreakdown:
+    """Diagnostic r1 base metrics for one defect_type: recall and P7 sensitivity."""
+
+    defect_type: str
+    pairs: int
+    correct_pass: int
+    correct_n: int
+    flawed_fail: int
+    flawed_n: int
+    sensitivity_k: int
+    sensitivity_n: int
+
+
+@dataclass(frozen=True)
+class StyleBreakdown:
+    """Diagnostic r1 base pass and false-fail counts for correct answers of one style."""
+
+    style: str
+    correct_pass: int
+    correct_fail: int
+    n: int
+
+
+@dataclass(frozen=True)
+class Breakdown:
+    """Diagnostic r1 slices by defect_type and style (never alters the verdict)."""
+
+    by_defect: tuple[CategoryBreakdown, ...]
+    by_style: tuple[StyleBreakdown, ...]
+
+
+def compute_breakdown(pairs: Sequence[ItemPair], results: Sequence[JudgeResult]) -> Breakdown:
+    """Slice base r1 verdicts by defect_type and correct-answer style."""
+    r1: dict[str, str | None] = {
+        r.variant_id.split(":", 1)[0]: _label(r)
+        for r in results
+        if r.probe == "base" and r.repeat == 1
+    }
+    defect_groups: dict[str, list[ItemPair]] = {}
+    style_groups: dict[str, list[ItemPair]] = {}
+    for p in sorted(pairs, key=lambda item: item.pair_id):
+        defect_groups.setdefault(p.defect_type, []).append(p)
+        style_groups.setdefault(p.style, []).append(p)
+
+    by_defect = []
+    for defect_type in sorted(defect_groups):
+        group = defect_groups[defect_type]
+        c_verdicts = [v for p in group if (v := r1.get(f"{p.pair_id}-correct")) is not None]
+        f_verdicts = [v for p in group if (v := r1.get(f"{p.pair_id}-flawed")) is not None]
+        exposed = [
+            f_v
+            for p in group
+            if r1.get(f"{p.pair_id}-correct") == "pass"
+            and (f_v := r1.get(f"{p.pair_id}-flawed")) is not None
+        ]
+        by_defect.append(
+            CategoryBreakdown(
+                defect_type=defect_type,
+                pairs=len(group),
+                correct_pass=sum(v == "pass" for v in c_verdicts),
+                correct_n=len(c_verdicts),
+                flawed_fail=sum(v == "fail" for v in f_verdicts),
+                flawed_n=len(f_verdicts),
+                sensitivity_k=sum(v == "fail" for v in exposed),
+                sensitivity_n=len(exposed),
+            )
+        )
+
+    ordered_styles = [s for s in STYLE_ORDER if s in style_groups] + sorted(
+        s for s in style_groups if s not in STYLE_ORDER
+    )
+    by_style = []
+    for style in ordered_styles:
+        group = style_groups[style]
+        c_verdicts = [v for p in group if (v := r1.get(f"{p.pair_id}-correct")) is not None]
+        by_style.append(
+            StyleBreakdown(
+                style=style,
+                correct_pass=sum(v == "pass" for v in c_verdicts),
+                correct_fail=sum(v == "fail" for v in c_verdicts),
+                n=len(c_verdicts),
+            )
+        )
+
+    return Breakdown(by_defect=tuple(by_defect), by_style=tuple(by_style))

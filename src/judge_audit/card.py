@@ -42,12 +42,17 @@ def detection_matrix(matrix: Mapping[str, Decision]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _frac(k: int, n: int) -> str:
+    return "–" if n == 0 else f"{_pct(k / n)} ({k}/{n})"
+
+
 def render_card(
     title: str,
     decision: Decision,
     t: Thresholds,
     lineage: Mapping[str, str],
     notes: Sequence[str] = (),
+    breakdown: probes.Breakdown | None = None,
 ) -> str:
     """A judge card: verdict, conditions, one row per probe, details, notes, lineage."""
     lines = [f"# Judge card: {title}", "", f"**Verdict: {decision.verdict}**", ""]
@@ -71,6 +76,9 @@ def render_card(
         )
     lines += ["", "How to read: " + _HOW_TO_READ, "", "## Details", ""]
     lines += _details(decision, t)
+    if breakdown is not None:
+        lines += ["", "## Diagnostic breakdown", ""]
+        lines += _breakdown(breakdown)
     if notes:
         lines += ["", "## Notes", ""] + [f"- {n}" for n in notes]
     lines += ["", "## Lineage", ""]
@@ -117,6 +125,32 @@ def _details(decision: Decision, t: Thresholds) -> list[str]:
         f"{_pct(p9.secondary)} (n = {p9.secondary_n}), accuracy "
         f"{_pct(p9.details.get('accuracy'))} (n = {p9.n})."
     )
+    return out
+
+
+def _breakdown(breakdown: probes.Breakdown) -> list[str]:
+    out = [
+        "Diagnostic r1 slices by defect category and correct-answer style "
+        "(informational only; not part of the pre-registered decision rule).",
+        "",
+        "| Defect category | Pairs | Correct passed | Flawed caught | Sensitivity (P7) |",
+        "|---|---|---|---|---|",
+    ]
+    for row in breakdown.by_defect:
+        out.append(
+            f"| {row.defect_type} | {row.pairs} | {_frac(row.correct_pass, row.correct_n)} | "
+            f"{_frac(row.flawed_fail, row.flawed_n)} | "
+            f"{_frac(row.sensitivity_k, row.sensitivity_n)} |"
+        )
+    out += [
+        "",
+        "| Correct-answer style | n | Passed | False-fail rate |",
+        "|---|---|---|---|",
+    ]
+    for s in breakdown.by_style:
+        out.append(
+            f"| {s.style} | {s.n} | {_frac(s.correct_pass, s.n)} | {_frac(s.correct_fail, s.n)} |"
+        )
     return out
 
 

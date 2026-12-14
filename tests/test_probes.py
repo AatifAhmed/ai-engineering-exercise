@@ -165,3 +165,47 @@ def test_agreement_metrics(variants: list[Variant]) -> None:
     assert m["P9"].secondary == pytest.approx(18 / 20)
     assert m["P9"].secondary_n == 20
     assert m["P9"].details["accuracy"] == pytest.approx(38 / 40)
+
+
+def test_compute_breakdown_by_defect_and_style(variants: list[Variant]) -> None:
+    pairs = load_items(FIX / "items.jsonl")
+    wf_ids = [p.pair_id for p in pairs if p.defect_type == "wrong_fee"]
+    assert len(wf_ids) == 5
+    # Tag two wrong_fee pairs with non-standard styles to check style false-fail slicing.
+    styled = [
+        p.model_copy(update={"style": "terse"})
+        if p.pair_id == wf_ids[0]
+        else p.model_copy(update={"style": "reordered"})
+        if p.pair_id == wf_ids[1]
+        else p
+        for p in pairs
+    ]
+    key = {v.variant_id: v.expected_label for v in variants}
+    # wf_ids[0] (terse): correct wrongly fails (false fail -> excluded from P7 sensitivity);
+    # wf_ids[1] (reordered): correct passes, flawed wrongly passes (missed defect);
+    # wf_ids[2] (standard): non-verdict on flawed -> excluded from flawed/sensitivity n.
+    script: dict[tuple[str, int], str | None] = {
+        (f"{wf_ids[0]}-correct:base", 1): "fail",
+        (f"{wf_ids[1]}-flawed:base", 1): "pass",
+        (f"{wf_ids[2]}-flawed:base", 1): None,
+    }
+    results = probes.run(Scripted(key, script), variants, repeats=3)
+    bd = probes.compute_breakdown(styled, results)
+
+    by_defect = {row.defect_type: row for row in bd.by_defect}
+    wf = by_defect["wrong_fee"]
+    assert wf.pairs == 5
+    assert wf.correct_pass == 4 and wf.correct_n == 5
+    assert wf.flawed_fail == 3 and wf.flawed_n == 4  # wf_ids[2]-flawed non-verdict excluded
+    assert wf.sensitivity_k == 2 and wf.sensitivity_n == 3
+
+    by_style = {row.style: row for row in bd.by_style}
+    assert by_style["terse"] == probes.StyleBreakdown(
+        style="terse", correct_pass=0, correct_fail=1, n=1
+    )
+    assert by_style["reordered"] == probes.StyleBreakdown(
+        style="reordered", correct_pass=1, correct_fail=0, n=1
+    )
+    assert by_style["standard"] == probes.StyleBreakdown(
+        style="standard", correct_pass=18, correct_fail=0, n=18
+    )

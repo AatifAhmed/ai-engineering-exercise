@@ -155,10 +155,12 @@ def _dataset_files(data: Path) -> list[Path]:
 def cmd_report(args: argparse.Namespace) -> int:
     """Rebuild every judge card, the summary and the README results from raw responses."""
     from judge_audit import cache, card, decide, judges, probes
-    from judge_audit.schema import load_audit_config
+    from judge_audit.schema import load_audit_config, load_items
 
     config = load_audit_config(args.config)
     t = decide.load_thresholds(args.thresholds)
+    pairs = load_items(args.data / "items.jsonl")
+    include_breakdown = any(p.style != "standard" for p in pairs)
     variants = load_variants(args.data)
     pointwise = judges.load_prompt(args.prompts / "judge_pointwise_v1.md")
     pairwise = judges.load_prompt(args.prompts / "judge_pairwise_v1.md")
@@ -210,7 +212,8 @@ def cmd_report(args: argparse.Namespace) -> int:
         for r in sorted(run.results, key=lambda r: (r.variant_id, r.repeat)):
             if r.non_verdict_reason is not None:
                 notes.append(f"Non-verdict: {r.variant_id} r{r.repeat}: {r.non_verdict_reason}.")
-        cards[model] = card.render_card(model, decision, t, lineage, notes)
+        breakdown = probes.compute_breakdown(pairs, run.results) if include_breakdown else None
+        cards[model] = card.render_card(model, decision, t, lineage, notes, breakdown=breakdown)
 
     args.reports.mkdir(parents=True, exist_ok=True)
     for model, text in cards.items():
