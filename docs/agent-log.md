@@ -6,27 +6,31 @@ A record of how the coding agent was directed and corrected. Only real events: e
 
 | Measure | Value |
 |---|---|
-| Work orders issued | |
-| Human corrections to agent output | |
-| Defects caught by tests before commit | |
-| Defects caught by review (reviewer prompt, `/code-review`) | 7 fixed, 1 rejected after a test (see WO-10 entries) |
+| Work orders issued | 12 (WO-0 to WO-11; WO-11 runs in progress) |
+| Human corrections / scope decisions logged | 4 (WO-2 fixed inputs, WO-3 label waiver, WO-4 generator choice, WO-11 v2 parallel run) |
+| Defects caught by tests / self-checks before commit | 3 (WO-4 config leak, WO-8 smoke test write, WO-9 `git revert -q`) |
+| Defects caught by review (Sonnet reviewer, `/code-review`, second-agent audit) | 15 fixed (7 in WO-10, 8 in second-agent audit), 1 rejected after a test |
 | Commits blocked by the quality gate | 0 |
 | Commits blocked by the confidentiality hook | 0 |
 
 ## Per step
 
+Minutes are commit-to-commit wall clock from `git log` (includes live API run time in WO-4, WO-7 and WO-11). Prompt counts were not recorded.
+
 | WO | Step | Minutes | Prompts | Corrections | Caught by tests | Caught by review | Commit(s) |
 |---|---|---|---|---|---|---|---|
-| 1 | Scaffold and CI | | | | | | |
-| 2 | Pre-registration | | | | | | |
-| 3 | Item set | | | | | | |
-| 4 | Variants | | | | | | |
-| 5 | Schema, transforms, stats | | | | | | |
-| 6 | Stubs, probes, decision, cards | | | | | | |
-| 7 | Gemini client and real runs | | | | | | |
-| 8 | Real cards and README | | | | | | |
-| 9 | CI rebuild and audit workflow | | | | | | |
-| 10 | Docs and review | | | | | | |
+| 0 | Kickoff and design gaps | 4 | – | 0 | 0 (1 hook block) | 0 | `1958d7c`, `ce990e7` |
+| 1 | Scaffold and CI | 1 | – | 0 | 0 | 0 | `f9ede5c` |
+| 2 | Pre-registration and oracle | 6 | – | 1 | 0 | 0 | `14a0381`, `279c946` |
+| 3 | Item set (v1) | 7 | – | 1 | 0 | 0 | `a8c6ef2`, `d791cc3`, `41ab3ba` |
+| 4 | Variants (v1) | 15 | – | 1 | 1 | 0 | `8d3999b`, `d1bd4ab`, `501ff56` |
+| 5 | Schema, transforms, stats | 4 | – | 0 | 0 | 0 | `358a1ff` |
+| 6 | Stubs, probes, decision, cards | 6 | – | 0 | 0 | 0 | `e027e42` |
+| 7 | Gemini client and real runs (v1) | 25 | – | 0 | 0 | 0 | `8a6cd93`, `111abdb`, `7112c41`, `7e4d140` |
+| 8 | Real cards and README | 2 | – | 0 | 1 | 0 | `f3b7ab0` |
+| 9 | CI rebuild and audit workflow | 2 | – | 0 | 1 | 0 | `39ca92d` (+ branch `ci-demo/edited-report`) |
+| 10 | Docs, diagrams and review | 15 | – | 0 | 0 | 7 fixed, 1 rejected | `b4973ad`, `cf52eaa`, `ba4ca3c`, `6d255b1` |
+| 11 | Harder set v2 + second-agent audit | in progress | – | 1 | 0 | 8 fixed | `2ff009a`, `cce1f07`, `2cc35d1`, `10727e7`, `fed25d6` |
 
 ## Entries
 
@@ -100,4 +104,18 @@ A record of how the coding agent was directed and corrected. Only real events: e
 - **Rejected after a test:** "a model-version mismatch keeps paying for every queued call". `Executor.map` cancels pending futures when the exception closes its iterator, so at most the in-flight calls (concurrency 4) complete. The regression test stays.
 - **Note:** the two `decide.py` defects above came from the reviewer; the agent folded them into the `/code-review` report rather than finding them there.
 - **Caught by:** `/code-review`.
+
+### 2026-12-14: Post-WO-10, independent second-agent audit (Antigravity)
+- **Asked:** full repo review against the assessment brief, codebase, guardrails, ADRs and v2 readiness while v2 judge runs executed in parallel.
+- **Found and fixed (`2cc35d1`, `10727e7`, `fed25d6`, tests first for code changes):**
+  1. `ADR-001` line 19 still stated a missing `model_version` did not fail the run, contradicting the `b4973ad` fix. Reconciled.
+  2. `cache_key` omits `policy.md` bytes, prompt file bytes and `max_output_tokens`. Rather than invalidating committed v1 and in-flight v2 caches, the boundary is now documented in `ADR-003` and `docs/04-limitations.md` (mitigated by per-dataset cache folders and versioned prompt filenames, with full content hashes on every card).
+  3. `.claude/settings.json` `deny` omitted `Edit(./docs/03-preregistration.md)`, `Edit(./.env.*)` and `Write(...)` rules for all protected files. Closed.
+  4. `docs/05-agent-operating-model.md` still listed manual item labelling under the human role without noting the WO-3 waiver. Reconciled.
+  5. `AuditConfig.repeats` accepted any `int` while `probes.py` computes P0 over `r1..r3`. Constrained to `Literal[3]`.
+  6. `decide.py` did not use `_above()` for `max_non_verdict_rate` and printed `n = {m.n}` even when low fail-class recall `n`, undefined kappa or undefined noise caused Inconclusive. Fixed with tests.
+  7. `cli.py` emitted non-verdict notes in sha256 cache-key order rather than `(variant_id, repeat)` and retained the stale WO-1 docstring and dead `NOT_IMPLEMENTED_EXIT`. Fixed with test.
+  8. `.github/workflows/audit.yml` interpolated `${{ inputs.judge }}` inline on `--gate` instead of via `env:`. Made consistent.
+  - Also added an informational `## Diagnostic breakdown` section (`probes.compute_breakdown`, rendered only on datasets with non-standard `style` so v1 cards stay byte-for-byte identical) to slice v2 cards by `defect_type` and correct-answer `style`.
+- **Caught by:** independent second-agent audit.
 
