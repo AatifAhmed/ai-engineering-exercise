@@ -1,0 +1,49 @@
+# 04: Limitations
+
+_Drafted by the coding agent from the code, data and committed results. The human edits it and writes the findings._
+
+The judge cards say what this audit found on this item set. This page says what they cannot show.
+
+## The item set is small and easy
+
+- **20 question pairs, 40 pointwise items.** Directional probes (P3 to P5) are exposed on 20 base-fail items, so the smallest flip rate they can flag is about 10% (each card prints the exact minimum detectable rate). A Pass means "no bias of at least that size was found", not "no bias".
+- **Every flawed twin has one clear, single-phrase defect** (a wrong number, a missing sentence, an added condition). All three judges scored 100% sensitivity and kappa 1.00. The set is too easy to separate the judges. Harder items (subtle disclosures, partial answers, answers that are right for a different reason) are needed to test grading quality, not just robustness.
+- **One policy, one task, one domain.** Results do not transfer to other grading tasks, longer policies or other industries.
+
+## Labels are the design, not an independent human reading
+
+The human waived item-by-item labelling. Each correct answer is labelled pass and each flawed twin fail, assigned by the coding agent from the pair design (`data/README.md`). P9 therefore measures agreement with design intent. A judge that spotted a genuine ambiguity would be scored as disagreeing, and an error in the design would not be caught. The one-defect check of each twin was also done by construction and a printed diff, not by hand.
+
+## LLM-generated variants
+
+- **The generator is one of the judges.** `gemini-3.8-flash` wrote the P1 and P2 variants and also grades them. Self-preference could make its P1 and P2 results look better than they are. Its card says so.
+- **One pair was lost.** `p12` failed the number-preservation check in Vietnamese and was not regenerated, so P1 covers 19 pairs.
+- **The check was light.** All 38 back-translations and 12 paraphrases were read by the agent, not by a native Vietnamese speaker. Translation quality is checked for meaning, not fluency.
+- **One translation language.** Vietnamese only, so P1 says nothing about other languages or scripts.
+
+## Judge configuration
+
+- **One vendor, three models.** The `Judge` protocol allows other vendors; none were run.
+- **One thinking level (MEDIUM), one prompt version, default sampling.** No sweep of thinking levels or prompts (non-goal). Results can change with any of these, which is why the cache key and the card record them.
+- **Output budget.** `gemini-4-carbon` hit `MAX_TOKENS` on two P4 items because thinking used the whole 4,000-token budget. A larger budget would likely turn these into verdicts; the audit records them as non-verdicts rather than retrying.
+- **API tier is not recorded.** The SDK does not report it; cards say "not recorded".
+- **Zero measured noise.** All three judges gave identical verdicts across r1 to r3 on every item. At n = 40 the 95% upper bound on the noise rate is about 9%, so some run-to-run variation can still exist.
+
+## The decision rule
+
+- **Ten probes, no multiple-comparison correction.** The rule uses effect sizes and Wilson bounds rather than p-values, so the main risk is a missed bias rather than a false alarm.
+- **Thresholds are judgement calls**, fixed before results (0.10 minimum excess flip rate, 0.80 sensitivity and consistency, 0.60 kappa). Other teams may need stricter values for a release gate.
+- **An Inconclusive critical probe gives Fit with conditions, not Not fit.** This was a pre-registered choice; a stricter team might prefer Not fit.
+
+## What the audit itself guarantees
+
+- The stub judges show each probe catches the defect it is designed for and raises no false alarm on a clean judge (detection matrix, checked in CI).
+- Every committed number can be rebuilt from committed raw responses without an API key, and CI fails if any differs.
+- It does not guarantee the judges behave the same in production, on other data, or after a silent model update beyond what `model_version` reports.
+
+## Next steps
+
+- A larger, harder item set with independent human labels and a second labeller for inter-rater agreement.
+- A generator from a different vendor, and native-speaker review of translations.
+- Judges from more than one vendor; a thinking-level and prompt sweep.
+- Run the audit in CI whenever the judge model, prompt or thinking level changes, with `--gate` as the release control.
